@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e28fde8bab87d045bec49518521f6ee, type: 3}
+  m_Name: EmberCaster
+  m_EditorClassIdentifier: Assembly-CSharp::UnitDef
+  displayName: "\u041E\u0433\u043D\u0435\u043D\u043D\u044B\u0439 \u0437\u0430\u043A\u043B\u0438\u043D\u0430\u0442\u0435\u043B\u044C"
+  maxHealth: 70
+  damage: 14
+  moveSpeed: 3
+  attackRange: 11
+  attackCooldown: 2.2
+  aggroRange: 40
+  style: 1
+  isBoss: 0
+  canSlam: 0
+  canCharge: 0
+  canSummon: 0
+  minion: {fileID: 0}
+  scale: 1
+  bulk: 1
+  bodyColor: {r: 0.25, g: 0.06, b: 0.08, a: 1}
+  armorColor: {r: 0.12, g: 0.05, b: 0.06, a: 1}
+  glowColor: {r: 1, g: 0.35, b: 0.1, a: 1}
+  weapon: 5
+  horns: 1
+  helmet: 0
+  cape: 1
+  pads: 0
+  wings: 0
+  coat: 0
+  hair: 0

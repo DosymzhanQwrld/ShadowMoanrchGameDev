@@ -1,0 +1,29 @@
+using UnityEngine;
+
+public enum WeaponType { None, Sword, Greatsword, Axe, Claws, Staff, Daggers }
+public enum AttackStyle { Melee, Ranged }
+
+/// Описание юнита: статы + внешний вид. Используется игроком, врагами, боссами и тенями.
+/// Ассеты лежат в Resources/Units (их настраивает Сержан).
+[CreateAssetMenu(menuName = "ShadowMonarch/Unit Definition", fileName = "Unit_")]
+public class UnitDef : ScriptableObject
+{
+    [Header("Stats")]
+    public string displayName = "Enemy";
+    public float maxHealth = 60f, damage = 10f, moveSpeed = 3.5f;
+    public float attackRange = 1.8f, attackCooldown = 1.4f, aggroRange = 40f;
+    public AttackStyle style = AttackStyle.Melee;
+
+    [Header("Boss")]
+    public bool isBoss;
+    public bool canSlam, canCharge, canSummon;
+    public UnitDef minion;
+
+    [Header("Look")]
+    public float scale = 1f, bulk = 1f;
+    public Color bodyColor = new(0.3f, 0.3f, 0.32f);
+    public Color armorColor = new(0.15f, 0.15f, 0.17f);
+    public Color glowColor = new(1f, 0.2f, 0.1f);
+    public WeaponType weapon = WeaponType.Sword;
+    public bool horns, helmet, cape, pads, wings, coat, hair;
+}
