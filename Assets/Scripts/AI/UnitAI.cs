@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
+/// Состояния ИИ: стоит, патрулирует, преследует, атакует, отступает, мёртв.
+public enum UnitState { Idle, Patrol, Chase, Attack, Retreat, Dead }
+
 /// ИИ для врагов, боссов и теней (команда определяет, кого атаковать).
 /// Сержан: поведение настраивается через UnitDef (Resources/Units), спец-атаки боссов — ниже.
 [RequireComponent(typeof(Health), typeof(CharacterRig))]
@@ -12,12 +15,18 @@ public class UnitAI : MonoBehaviour
     public bool isShadow;
     public Health Health { get; private set; }
     public CharacterRig Rig { get; private set; }
+    public UnitState State { get; private set; }
 
     NavMeshAgent agent;
     CapsuleCollider col;
     Health target;
     float dmg, scale, nextAttack, nextThink, nextPath, nextSlam, nextCharge, nextVolley, nextMeteor, nextBlink, lockUntil, speedMul = 1f;
-    bool busy, summonedMinions, enraged;
+    bool busy, summonedMinions, enraged, alerted;
+    Vector3 home, patrolPoint;
+    float patrolWait, retreatUntil, nextRetreat;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { nextVoice = 0f; }
 
     public static UnitAI Spawn(UnitDef d, Vector3 pos, Quaternion rot, Team team, float hpMul, float dmgMul, bool shadow)
     {
@@ -58,6 +67,10 @@ public class UnitAI : MonoBehaviour
         agent.stoppingDistance = Mathf.Max(0.5f, d.attackRange * 0.7f);
         agent.avoidancePriority = d.isBoss ? 10 : Random.Range(40, 70);
 
+        home = patrolPoint = transform.position;
+        if (nextVoice > Time.time + 1f) nextVoice = 0f;   // Time.time мог начаться заново
+        alerted = shadow || d.isBoss;
+
         Health.Damaged += OnDamaged;
         Health.Died += OnDied;
         lockUntil = Time.time + 1f;
@@ -75,42 +88,120 @@ public class UnitAI : MonoBehaviour
     {
         if (!Health || Health.IsDead) return;
         Rig.speed = AgentOK ? agent.velocity.magnitude : 0f;
+        Rig.lookAround = State == UnitState.Patrol && Rig.speed < 0.1f;
         if (busy || Time.time < lockUntil) return;
 
         if (Time.time >= nextThink)
         {
             nextThink = Time.time + 0.25f;
-            target = Health.Nearest(transform.position, Health.team, isShadow ? 20f : def.aggroRange);
+            // встревоженный враг больше не теряет игрока из виду
+            float sight = isShadow ? 20f : alerted ? Mathf.Max(def.aggroRange, 60f) : def.aggroRange;
+            target = Health.Nearest(transform.position, Health.team, sight);
+            if (target && !alerted) Alert(true);
         }
 
-        if (!target)
+        Vector3 to = Vector3.zero;
+        float dist = float.MaxValue;
+        if (target)
         {
-            if (isShadow) FollowLeader(); else Stop();
+            to = target.transform.position - transform.position; to.y = 0f;
+            dist = to.magnitude - target.radius;
+        }
+
+        State = DecideState(dist);
+        if (target && def.isBoss && TryBossSkill(to, dist)) { State = UnitState.Attack; return; }
+
+        switch (State)
+        {
+            case UnitState.Idle:
+                if (isShadow) FollowLeader(); else Stop();
+                break;
+            case UnitState.Patrol:
+                Patrol();
+                break;
+            case UnitState.Chase:
+                Chase(target.transform.position);
+                break;
+            case UnitState.Retreat:
+                Chase(transform.position - to.normalized * 4f);
+                break;
+            case UnitState.Attack:
+                Stop(); Face(to);
+                if (Time.time >= nextAttack) StartCoroutine(def.style == AttackStyle.Ranged ? Cast() : Melee());
+                break;
+        }
+    }
+
+    /// Дистанция, с которой юнит может атаковать: стрелки — 12 м, ближний бой — attackRange из ассета.
+    float AttackDistance => def.style == AttackStyle.Ranged ? 12f : def.attackRange;
+
+    UnitState DecideState(float dist)
+    {
+        if (!target) return !isShadow && def.patrolRadius > 0f ? UnitState.Patrol : UnitState.Idle;
+        if (dist > AttackDistance) return UnitState.Chase;
+        return ShouldRetreat(dist) ? UnitState.Retreat : UnitState.Attack;
+    }
+
+    /// Маг отбегает короткими рывками: retreatTime секунд, затем пауза, чтобы игрок мог его догнать.
+    bool ShouldRetreat(float dist)
+    {
+        if (def.retreatRange <= 0f || isShadow) return false;
+        if (Time.time < retreatUntil) return true;
+        if (dist >= def.retreatRange || Time.time < nextRetreat) return false;
+        retreatUntil = Time.time + def.retreatTime;
+        nextRetreat = retreatUntil + 2f;
+        return true;
+    }
+
+    /// Спец-атаки боссов по приоритету. true — навык запущен.
+    bool TryBossSkill(Vector3 to, float dist)
+    {
+        if (!summonedMinions && def.canSummon && def.minion && !isShadow && Health.Percent < 0.5f) { StartCoroutine(SummonMinions()); return true; }
+        if (def.canSlam && dist < 6f && Time.time >= nextSlam) { StartCoroutine(Slam()); return true; }
+        if (def.canCharge && dist > 7f && dist < 22f && Time.time >= nextCharge) { StartCoroutine(Charge(to.normalized)); return true; }
+        if (def.canBlink && dist < 4f && Time.time >= nextBlink) { StartCoroutine(Blink(to)); return true; }
+        if (def.canMeteor && dist < 26f && Time.time >= nextMeteor) { StartCoroutine(MeteorRain()); return true; }
+        if (def.canVolley && dist < 20f && Time.time >= nextVolley) { StartCoroutine(Volley(to)); return true; }
+        return false;
+    }
+
+    /// Ходит между случайными точками вокруг места появления, в каждой делает паузу.
+    void Patrol()
+    {
+        if (!AgentOK) return;
+        Vector3 to = patrolPoint - transform.position; to.y = 0f;
+        if (to.magnitude > 0.8f && Time.time < patrolWait)
+        {
+            agent.isStopped = false;
+            agent.stoppingDistance = 0.2f;
+            agent.speed = def.moveSpeed * def.patrolSpeed;
+            if (!agent.hasPath && !agent.pathPending) agent.SetDestination(patrolPoint);
             return;
         }
+        Stop();
+        if (Time.time < patrolWait) patrolWait = Time.time;          // дошёл — начинаем паузу
+        if (Time.time < patrolWait + def.patrolPause) return;
+        Vector2 r = Random.insideUnitCircle * def.patrolRadius;
+        if (NavMesh.SamplePosition(home + new Vector3(r.x, 0f, r.y), out var hit, 2f, NavMesh.AllAreas)) patrolPoint = hit.position;
+        patrolWait = Time.time + 6f;                                  // не застревать дольше 6 с
+    }
 
-        Vector3 to = target.transform.position - transform.position; to.y = 0f;
-        float dist = to.magnitude - target.radius;
-
-        if (def.isBoss)
+    /// Враг замечает игрока. callAllies — позвать соседей (они дальше по цепочке уже не зовут).
+    public void Alert(bool callAllies)
+    {
+        if (alerted || Health.IsDead) return;
+        alerted = true;
+        nextThink = 0f;
+        EnemyFX.Alert(transform, Health.height);
+        PlayVoice("growl", 0.5f, 0.15f);
+        Rig.PlayAlert();
+        if (!callAllies) return;
+        foreach (var h in Health.All)
         {
-            if (!summonedMinions && def.canSummon && def.minion && !isShadow && Health.Percent < 0.5f) { StartCoroutine(SummonMinions()); return; }
-            if (def.canSlam && dist < 6f && Time.time >= nextSlam) { StartCoroutine(Slam()); return; }
-            if (def.canCharge && dist > 7f && dist < 22f && Time.time >= nextCharge) { StartCoroutine(Charge(to.normalized)); return; }
-            if (def.canBlink && dist < 4f && Time.time >= nextBlink) { StartCoroutine(Blink(to)); return; }
-            if (def.canMeteor && dist < 26f && Time.time >= nextMeteor) { StartCoroutine(MeteorRain()); return; }
-            if (def.canVolley && dist < 20f && Time.time >= nextVolley) { StartCoroutine(Volley(to)); return; }
+            if (h == Health || h.team != Health.team || h.IsDead) continue;
+            if ((h.transform.position - transform.position).sqrMagnitude > def.alertRadius * def.alertRadius) continue;
+            if (h.TryGetComponent<UnitAI>(out var ally)) ally.Alert(false);
         }
-
-        if (def.style == AttackStyle.Ranged)
-        {
-            if (dist < 12f) { Stop(); Face(to); if (Time.time >= nextAttack) StartCoroutine(Cast()); }
-            else Chase(target.transform.position);
-            return;
-        }
-
-        if (dist > def.attackRange) Chase(target.transform.position);
-        else { Stop(); Face(to); if (Time.time >= nextAttack) StartCoroutine(Melee()); }
     }
 
     void FollowLeader()
@@ -132,6 +223,7 @@ public class UnitAI : MonoBehaviour
     {
         if (!AgentOK) return;
         agent.isStopped = false;
+        agent.stoppingDistance = State == UnitState.Retreat ? 0.2f : Mathf.Max(0.5f, def.attackRange * 0.7f);
         agent.speed = def.moveSpeed * speedMul * (isShadow ? 1.25f : 1f);
         if (Time.time >= nextPath) { nextPath = Time.time + 0.2f; agent.SetDestination(pos); }
     }
@@ -155,7 +247,9 @@ public class UnitAI : MonoBehaviour
     {
         busy = true;
         float dur = 0.75f * Mathf.Sqrt(scale) / speedMul;
+        Rig.lunge = 0.35f;
         Rig.PlayAttack(Random.Range(0, 3), dur);
+        EnemyFX.WindUp(Rig.HandR, Rig.GlowColor, scale, dur * 0.42f);
         yield return new WaitForSeconds(dur * 0.42f);
         if (!Health.IsDead)
         {
@@ -172,8 +266,11 @@ public class UnitAI : MonoBehaviour
     IEnumerator Cast()
     {
         busy = true;
+        Rig.lunge = 0f;
         Rig.PlayAttack(0, 0.8f);
         SoundBank.Play("cast", 0.5f);
+        EnemyFX.ChargeOrb(Rig.HandR, Rig.GlowColor, scale, 0.38f);
+        SoundBank.Play("charge_orb", 0.35f, 1f / Mathf.Sqrt(scale));
         yield return new WaitForSeconds(0.38f);
         if (!Health.IsDead && target)
         {
@@ -271,6 +368,7 @@ public class UnitAI : MonoBehaviour
             FX.Shockwave(center, radius * 2.4f, Rig.GlowColor);
             FX.Burst(center + Vector3.up * 0.3f, Rig.GlowColor, 40, 10f, 0.3f, 0.8f, 1f, true, radius * 0.5f);
             FX.Flash(center + Vector3.up, Rig.GlowColor, 15f, radius * 3f, 0.5f);
+            EnemyFX.GroundSpikes(center, radius, Rig.GlowColor);
             FX.Shake(0.6f);
             SoundBank.Play("slam", 1f);
         }
@@ -321,6 +419,8 @@ public class UnitAI : MonoBehaviour
         busy = true; summonedMinions = true; enraged = true; speedMul = 1.25f;
         Stop();
         Rig.PlayAttack(2, 1.2f);
+        Rig.PlayAlert();
+        EnemyFX.RageAura(transform, scale);
         SoundBank.Play("roar", 1f, 0.8f);
         FX.Shake(0.5f);
         HUD.Banner(Loc.T("boss.rage"), Loc.F("boss.rage_sub", Loc.Unit(def)), new Color(1f, 0.3f, 0.2f));
@@ -330,7 +430,9 @@ public class UnitAI : MonoBehaviour
             Vector3 p = transform.position + Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward * 5f;
             FX.SpawnPortal(p);
             yield return new WaitForSeconds(0.15f);
-            spawned.Add(Spawn(def.minion, p, transform.rotation, Team.Enemy, 1f, 1f, false).Health);
+            var minion = Spawn(def.minion, p, transform.rotation, Team.Enemy, 1f, 1f, false);
+            minion.Alert(false);
+            spawned.Add(minion.Health);
         }
         ShadowArmy.OnWaveStarted(spawned);
         yield return new WaitForSeconds(0.8f);
@@ -371,10 +473,22 @@ public class UnitAI : MonoBehaviour
     public void Kneel(float seconds) => StartCoroutine(KneelRoutine(seconds));
     IEnumerator KneelRoutine(float s) { busy = true; Stop(); Rig.Kneel(s); yield return new WaitForSeconds(s + 0.3f); busy = false; }
 
+    // ================= ЗВУК =================
+    static float nextVoice;
+
+    /// Голос врага: крупные звучат ниже; не чаще одного за gap секунд на всю толпу.
+    void PlayVoice(string key, float volume, float gap)
+    {
+        if (Time.time < nextVoice) return;
+        nextVoice = Time.time + gap;
+        SoundBank.Play(key, volume, 1.15f / Mathf.Sqrt(scale));
+    }
+
     // ================= СОБЫТИЯ =================
     void OnDamaged(float amount, Vector3 from)
     {
         Rig.Flash();
+        if (!isShadow) { Alert(true); PlayVoice("enemy_hurt", 0.45f, 0.12f); }
         if (def.isBoss || busy) return;
         Rig.Hit();
         lockUntil = Time.time + 0.18f;
@@ -385,10 +499,11 @@ public class UnitAI : MonoBehaviour
     void OnDied()
     {
         StopAllCoroutines();
+        State = UnitState.Dead;
         busy = true;
         if (agent) agent.enabled = false;
         if (col) col.enabled = false;
-        Rig.PlayDeath();
+        Rig.PlayDeath(def.isBoss ? 0 : Random.Range(0, 3));
         FX.Death(Health.Center, Rig.GlowColor, scale);
         SoundBank.Play("death", 0.7f, 1.2f / Mathf.Sqrt(scale));
         if (isShadow) ShadowArmy.OnShadowDied(this);

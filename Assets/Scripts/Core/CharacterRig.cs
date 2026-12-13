@@ -9,14 +9,16 @@ public class CharacterRig : MonoBehaviour
     public Transform Model { get; private set; }
     public Transform HandR => handR ? handR : transform;
     [HideInInspector] public float speed;
+    [HideInInspector] public float lunge;       // выпад вперёд при ударе (в локальных метрах), только у врагов
+    [HideInInspector] public bool lookAround;   // враг на патруле остановился и осматривается
 
     Transform hips, torso, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR, cape, coat, wingL, wingR, handR;
     TrailRenderer trailR, trailL;
     Renderer[] rends;
     MaterialPropertyBlock mpb;
     float scale = 1f;
-    float phase, attackT = -1f, attackDur = 0.5f, hitT = 1f, flashT = -1f, deathT = -1f, spawnT = 1f, kneelW, kneelUntil;
-    int variant;
+    float phase, attackT = -1f, attackDur = 0.5f, hitT = 1f, alertT = 1f, flashT = -1f, deathT = -1f, spawnT = 1f, kneelW, kneelUntil;
+    int variant, deathStyle;
     bool dual, orcLook;
     public Color GlowColor { get; private set; }
     public bool IsAttacking => attackT >= 0f;
@@ -343,9 +345,12 @@ public class CharacterRig : MonoBehaviour
     public void Hit() { hitT = 0f; Flash(); }
     public void Flash() { flashT = 0.09f; }
     public void PlaySpawn() { spawnT = 0f; if (Model) Model.localPosition = Vector3.down * 2.2f * scale; }
-    public void PlayDeath() { deathT = 0f; attackT = -1f; SetTrails(false); foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(); }
+    /// style: 0 — падает на спину, 1 — лицом вперёд, 2 — на бок.
+    public void PlayDeath(int style = 0) { deathStyle = style; deathT = 0f; attackT = -1f; SetTrails(false); foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(); }
     /// Отмена позы смерти (воскрешение): персонаж поднимается из земли, как при появлении.
     public void PlayRevive() { deathT = -1f; Model.localRotation = Quaternion.identity; spawnT = 0f; foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Play(); }
+    /// Поза «заметил врага»: корпус назад, руки в стороны.
+    public void PlayAlert() { alertT = 0f; }
     public void Kneel(float seconds) { kneelUntil = Time.time + seconds; }
 
     public void SinkAndDestroy(float delay, float sinkTime = 1.5f) => StartCoroutine(Sink(delay, sinkTime));
@@ -390,9 +395,12 @@ public class CharacterRig : MonoBehaviour
         {
             deathT += dt;
             float k = EaseIn(Mathf.Clamp01(deathT / 0.75f));
-            Model.localRotation = Quaternion.Euler(-82f * k, 0f, 0f);
-            armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(-150f, 0f, -30f), dt * 5f);
-            armR.localRotation = Quaternion.Slerp(armR.localRotation, Quaternion.Euler(-150f, 0f, 30f), dt * 5f);
+            Model.localRotation = deathStyle == 1 ? Quaternion.Euler(84f * k, 0f, 0f)
+                                : deathStyle == 2 ? Quaternion.Euler(-12f * k, 0f, 86f * k)
+                                : Quaternion.Euler(-82f * k, 0f, 0f);
+            float armX = deathStyle == 1 ? -60f : -150f;   // падая вперёд, руки выставлены перед собой
+            armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(armX, 0f, -30f), dt * 5f);
+            armR.localRotation = Quaternion.Slerp(armR.localRotation, Quaternion.Euler(armX, 0f, 30f), dt * 5f);
             legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(-15f, 0f, -8f), dt * 5f);
             legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(-5f, 0f, 8f), dt * 5f);
             return;
@@ -459,6 +467,25 @@ public class CharacterRig : MonoBehaviour
             }
         }
 
+        // --- тревога ---
+        if (alertT < 1f)
+        {
+            alertT += dt / 0.6f;
+            float w = Mathf.Sin(Mathf.Clamp01(alertT) * Mathf.PI);
+            qArmL = Quaternion.Slerp(qArmL, Quaternion.Euler(-40f, 0f, -70f), w);
+            qArmR = Quaternion.Slerp(qArmR, Quaternion.Euler(-40f, 0f, 70f), w);
+            torsoPitch -= 16f * w;
+        }
+
+        // выпад: чуть назад на замахе, вперёд на ударе и обратно
+        if (spawnT >= 1f)
+        {
+            float z = 0f, p = attackT;
+            if (p >= 0f && lunge > 0f)
+                z = p < 0.4f ? -0.35f * (p / 0.4f) : p < 0.6f ? Mathf.Lerp(-0.35f, 1f, (p - 0.4f) / 0.2f) : Mathf.Lerp(1f, 0f, (p - 0.6f) / 0.4f);
+            Model.localPosition = new Vector3(0f, 0f, z * lunge * scale);
+        }
+
         // --- поклон (Arise) ---
         kneelW = Mathf.MoveTowards(kneelW, Time.time < kneelUntil ? 1f : 0f, dt * 3f);
         if (kneelW > 0f)
@@ -483,7 +510,9 @@ public class CharacterRig : MonoBehaviour
         foreL.localRotation = qForeL; foreR.localRotation = qForeR;
         hips.localPosition = new Vector3(0f, hipY, 0f);
         torso.localRotation = Quaternion.Euler(torsoPitch, torsoYaw, 0f);
-        head.localRotation = Quaternion.Euler(-torsoPitch * 0.4f + (kneelW * 20f), 0f, 0f);
+        // GetInstanceID сдвигает фазу, чтобы враги не крутили головой синхронно
+        float headYaw = lookAround ? Mathf.Sin(t * 1.7f + (Mathf.Abs(GetHashCode()) % 100) * 0.3f) * 50f : 0f;
+        head.localRotation = Quaternion.Euler(-torsoPitch * 0.4f + (kneelW * 20f), headYaw, 0f);
         if (cape) cape.localRotation = Quaternion.Euler(8f + a * 35f + Mathf.Sin(t * 7f) * 3f * (0.3f + a), 0f, 0f);
         if (coat) coat.localRotation = Quaternion.Euler(6f + a * 40f + Mathf.Sin(t * 9f) * 4f * a, 0f, 0f);
         if (wingL)

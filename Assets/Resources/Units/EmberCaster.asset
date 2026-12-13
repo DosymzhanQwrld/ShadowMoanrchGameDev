@@ -18,7 +18,12 @@ MonoBehaviour:
   moveSpeed: 3
   attackRange: 11
   attackCooldown: 2.2
-  aggroRange: 40
+  aggroRange: 16
+  patrolRadius: 5
+  patrolSpeed: 0.45
+  patrolPause: 1.5
+  retreatRange: 5
+  retreatTime: 1.2
   style: 1
   isBoss: 0
   canSlam: 0

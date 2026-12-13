@@ -14,6 +14,22 @@ public class UnitDef : ScriptableObject
     public float attackRange = 1.8f, attackCooldown = 1.4f, aggroRange = 40f;
     public AttackStyle style = AttackStyle.Melee;
 
+    [Header("Patrol (пока не заметил игрока)")]
+    [Tooltip("Радиус прогулки вокруг точки появления; 0 — стоит на месте")]
+    public float patrolRadius = 5f;
+    [Tooltip("Скорость патруля как доля moveSpeed")]
+    public float patrolSpeed = 0.45f;
+    [Tooltip("Пауза в каждой точке патруля, секунды")]
+    public float patrolPause = 1.5f;
+    [Tooltip("Заметив игрока или получив урон, будит союзников в этом радиусе")]
+    public float alertRadius = 9f;
+
+    [Header("Ranged")]
+    [Tooltip("Стрелок отступает, если игрок ближе этой дистанции; 0 — не отступает")]
+    public float retreatRange = 0f;
+    [Tooltip("Сколько секунд подряд можно отступать, потом нужно атаковать")]
+    public float retreatTime = 1.2f;
+
     [Header("Boss")]
     public bool isBoss;
     public bool canSlam, canCharge, canSummon;
