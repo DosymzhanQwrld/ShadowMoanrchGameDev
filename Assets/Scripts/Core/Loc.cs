@@ -95,6 +95,7 @@ public static class Loc
         ["hud.fireball"] = new[] { "[F] Огн. шар", "[F] Fireball", "[F] От шары" },
         ["hud.fireball_locked"] = new[] { "Огн. шар: убейте 1-го босса", "Fireball: defeat boss 1", "От шары: 1-боссты жеңіңіз" },
         ["hud.arise_hint"] = new[] { "нажмите [E]", "press [E]", "[E] басыңыз" },
+        ["touch.attack"] = new[] { "УДАР", "HIT", "СОҚҚЫ" },
         ["hud.arise_hint_touch"] = new[] { "нажмите кнопку", "tap the button", "батырманы басыңыз" },
         ["hud.help"] = new[]
         {
