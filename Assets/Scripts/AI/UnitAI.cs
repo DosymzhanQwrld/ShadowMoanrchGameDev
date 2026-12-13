@@ -187,6 +187,8 @@ public class UnitAI : MonoBehaviour
         if (alerted || Health.IsDead) return;
         alerted = true;
         nextThink = 0f;
+        EnemyFX.Alert(transform, Health.height);
+        Rig.PlayAlert();
         if (!callAllies) return;
         foreach (var h in Health.All)
         {

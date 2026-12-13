@@ -1,0 +1,50 @@
+using UnityEngine;
+
+/// Эффекты только для врагов. Собраны из готовых материалов FX, поэтому новых ассетов нет.
+public static class EnemyFX
+{
+    /// Красный «!» над головой, когда враг замечает игрока.
+    public static void Alert(Transform owner, float height)
+    {
+        Color c = new(1f, 0.25f, 0.1f);
+        float size = Mathf.Max(1f, height / 1.8f);
+        Vector3 top = Vector3.up * (height + 0.55f * size);
+        Sprite("AlertBar", owner, top + Vector3.up * 0.22f * size, new Vector2(0.2f, 0.6f) * size, c, 0.9f);
+        Sprite("AlertDot", owner, top - Vector3.up * 0.2f * size, new Vector2(0.22f, 0.22f) * size, c, 0.9f);
+    }
+
+    /// Светящийся квадрат, который всегда повёрнут к камере и исчезает через life секунд.
+    static EnemySprite Sprite(string name, Transform follow, Vector3 offset, Vector2 size, Color c, float life, float growFrom = 1.8f)
+    {
+        var mr = FX.QuadObject(name, follow.position + offset, Quaternion.identity, Vector3.one, FX.FXMat(true, FX.Tex.Dot, 3f), c);
+        var s = mr.gameObject.AddComponent<EnemySprite>();
+        s.Init(follow, offset, size, life, growFrom);
+        return s;
+    }
+}
+
+/// Движение спрайта эффекта: следует за владельцем, смотрит в камеру, меняет размер.
+public class EnemySprite : MonoBehaviour
+{
+    Transform follow;
+    Vector3 offset;
+    Vector2 size;
+    float life, growFrom, t;
+
+    public void Init(Transform follow, Vector3 offset, Vector2 size, float life, float growFrom)
+    {
+        this.follow = follow; this.offset = offset; this.size = size; this.life = life; this.growFrom = growFrom;
+    }
+
+    void LateUpdate()
+    {
+        t += Time.deltaTime;
+        if (t >= life || !follow) { Destroy(gameObject); return; }
+        float k = Mathf.Lerp(growFrom, 1f, Mathf.Clamp01(t / 0.18f));
+        transform.position = follow.position + offset;
+        var cam = Camera.main;
+        // FX.Quad лежит в плоскости XZ, поэтому поворачиваем его на -90° по X лицом к камере
+        if (cam) transform.rotation = cam.transform.rotation * Quaternion.Euler(-90f, 0f, 0f);
+        transform.localScale = new Vector3(size.x * k, 1f, size.y * k);
+    }
+}

@@ -15,7 +15,7 @@ public class CharacterRig : MonoBehaviour
     Renderer[] rends;
     MaterialPropertyBlock mpb;
     float scale = 1f;
-    float phase, attackT = -1f, attackDur = 0.5f, hitT = 1f, flashT = -1f, deathT = -1f, spawnT = 1f, kneelW, kneelUntil;
+    float phase, attackT = -1f, attackDur = 0.5f, hitT = 1f, alertT = 1f, flashT = -1f, deathT = -1f, spawnT = 1f, kneelW, kneelUntil;
     int variant;
     bool dual, orcLook;
     public Color GlowColor { get; private set; }
@@ -346,6 +346,8 @@ public class CharacterRig : MonoBehaviour
     public void PlayDeath() { deathT = 0f; attackT = -1f; SetTrails(false); foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(); }
     /// Отмена позы смерти (воскрешение): персонаж поднимается из земли, как при появлении.
     public void PlayRevive() { deathT = -1f; Model.localRotation = Quaternion.identity; spawnT = 0f; foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Play(); }
+    /// Поза «заметил врага»: корпус назад, руки в стороны.
+    public void PlayAlert() { alertT = 0f; }
     public void Kneel(float seconds) { kneelUntil = Time.time + seconds; }
 
     public void SinkAndDestroy(float delay, float sinkTime = 1.5f) => StartCoroutine(Sink(delay, sinkTime));
@@ -457,6 +459,16 @@ public class CharacterRig : MonoBehaviour
                     torsoYaw += twist;
                 }
             }
+        }
+
+        // --- тревога ---
+        if (alertT < 1f)
+        {
+            alertT += dt / 0.6f;
+            float w = Mathf.Sin(Mathf.Clamp01(alertT) * Mathf.PI);
+            qArmL = Quaternion.Slerp(qArmL, Quaternion.Euler(-40f, 0f, -70f), w);
+            qArmR = Quaternion.Slerp(qArmR, Quaternion.Euler(-40f, 0f, 70f), w);
+            torsoPitch -= 16f * w;
         }
 
         // --- поклон (Arise) ---
