@@ -152,6 +152,7 @@ public class TouchControls : MonoBehaviour
 
         bool blocked = FX.Paused;
         var seen = new HashSet<int>();
+        endedPresent.Clear();
         // Читаем ВСЕ сенсорные экраны (телефон, RemoteTouch от Unity Remote), а не только первый:
         // в редакторе их может быть несколько, и первый часто оказывается не тем.
         bool realExists = HasRealTouchscreen();
@@ -168,6 +169,9 @@ public class TouchControls : MonoBehaviour
                 int id = ts.deviceId * 100 + t.touchId.ReadValue(); // уникальный id через все устройства
                 Vector2 pos = t.position.ReadValue();
                 bool ended = phase == UnityEngine.InputSystem.TouchPhase.Ended || phase == UnityEngine.InputSystem.TouchPhase.Canceled;
+                // Одно касание (id) учитываем один раз: в Touchscreen могут оказаться копии с тем же id.
+                if (seen.Contains(id)) continue;
+                if (ended && InProgressElsewhere(ts, t)) continue; // старая копия; палец всё ещё на экране
                 if (ended)
                 {
                     // Быстрый тап при низком FPS (Unity Remote): Began и Ended приходят в одном кадре,
@@ -177,6 +181,7 @@ public class TouchControls : MonoBehaviour
                     bool handled = endedTouches.TryGetValue(id, out var last) && last == start;
                     if (!tracked && !handled) TapButton(pos);
                     endedTouches[id] = start; // каждое касание засчитываем один раз
+                    endedPresent.Add(id);
                     Release(id);
                     continue;
                 }
@@ -200,6 +205,9 @@ public class TouchControls : MonoBehaviour
                 }
             }
         }
+        // забываем закончившиеся касания, которых уже нет на экранах (id уникальны, иначе словарь растёт)
+        if (!blocked && endedTouches.Count > endedPresent.Count)
+            foreach (var k in new List<int>(endedTouches.Keys)) if (!endedPresent.Contains(k)) endedTouches.Remove(k);
         // касания, которых больше нет (например, потеря фокуса/Remote отключился)
         if (stickTouch >= 0 && !seen.Contains(stickTouch)) Release(stickTouch);
         if (lookTouch >= 0 && !seen.Contains(lookTouch)) Release(lookTouch);
@@ -239,6 +247,20 @@ public class TouchControls : MonoBehaviour
     }
 
     readonly Dictionary<int, double> endedTouches = new Dictionary<int, double>();
+    readonly HashSet<int> endedPresent = new HashSet<int>();
+
+    /// Есть ли на этом же экране другая, ещё не законченная копия касания с тем же id.
+    static bool InProgressElsewhere(Touchscreen ts, UnityEngine.InputSystem.Controls.TouchControl self)
+    {
+        int tid = self.touchId.ReadValue();
+        foreach (var o in ts.touches)
+        {
+            if (o == self || o.touchId.ReadValue() != tid) continue;
+            var p = o.phase.ReadValue();
+            if (p == UnityEngine.InputSystem.TouchPhase.Began || p == UnityEngine.InputSystem.TouchPhase.Moved || p == UnityEngine.InputSystem.TouchPhase.Stationary) return true;
+        }
+        return false;
+    }
 
     /// Нажатие кнопки по точке без удержания (тап короче одного кадра).
     void TapButton(Vector2 pos)
