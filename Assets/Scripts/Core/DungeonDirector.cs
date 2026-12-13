@@ -277,6 +277,9 @@ public class DungeonDirector : MonoBehaviour
         yield return new WaitForSecondsRealtime(1.6f);
         HUD.Banner(Loc.T("boss.dead"), Loc.T("boss.dead_sub"), new Color(1f, 0.8f, 0.35f));
         HUD.Objective(Loc.T("obj.arise"));
+        // рекорд прохождения: время от входа в подземелье до смерти босса
+        if (SaveSystem.RecordClear(dungeonIndex, Time.time - startTime))
+            HUD.Toast(Loc.F("toast.record", SaveSystem.FormatTime(Time.time - startTime)));
         RemoveBarrier(lockBarrier);
         minProgress = -999f;
         state = State.BossDead;
