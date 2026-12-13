@@ -84,6 +84,7 @@ public class UnitAI : MonoBehaviour
     {
         if (!Health || Health.IsDead) return;
         Rig.speed = AgentOK ? agent.velocity.magnitude : 0f;
+        Rig.lookAround = State == UnitState.Patrol && Rig.speed < 0.1f;
         if (busy || Time.time < lockUntil) return;
 
         if (Time.time >= nextThink)
