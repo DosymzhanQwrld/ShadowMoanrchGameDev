@@ -21,6 +21,8 @@ public class UnitDef : ScriptableObject
     public float patrolSpeed = 0.45f;
     [Tooltip("Пауза в каждой точке патруля, секунды")]
     public float patrolPause = 1.5f;
+    [Tooltip("Заметив игрока или получив урон, будит союзников в этом радиусе")]
+    public float alertRadius = 9f;
 
     [Header("Boss")]
     public bool isBoss;

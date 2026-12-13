@@ -92,7 +92,7 @@ public class UnitAI : MonoBehaviour
             // встревоженный враг больше не теряет игрока из виду
             float sight = isShadow ? 20f : alerted ? Mathf.Max(def.aggroRange, 40f) : def.aggroRange;
             target = Health.Nearest(transform.position, Health.team, sight);
-            if (target) alerted = true;
+            if (target && !alerted) Alert(true);
         }
 
         Vector3 to = Vector3.zero;
@@ -155,7 +155,7 @@ public class UnitAI : MonoBehaviour
             agent.isStopped = false;
             agent.stoppingDistance = 0.2f;
             agent.speed = def.moveSpeed * def.patrolSpeed;
-            agent.SetDestination(patrolPoint);
+            if (!agent.hasPath && !agent.pathPending) agent.SetDestination(patrolPoint);
             return;
         }
         Stop();
@@ -164,6 +164,21 @@ public class UnitAI : MonoBehaviour
         Vector2 r = Random.insideUnitCircle * def.patrolRadius;
         if (NavMesh.SamplePosition(home + new Vector3(r.x, 0f, r.y), out var hit, 2f, NavMesh.AllAreas)) patrolPoint = hit.position;
         patrolWait = Time.time + 6f;                                  // не застревать дольше 6 с
+    }
+
+    /// Враг замечает игрока. callAllies — позвать соседей (они дальше по цепочке уже не зовут).
+    public void Alert(bool callAllies)
+    {
+        if (alerted || Health.IsDead) return;
+        alerted = true;
+        nextThink = 0f;
+        if (!callAllies) return;
+        foreach (var h in Health.All)
+        {
+            if (h == Health || h.team != Health.team || h.IsDead) continue;
+            if ((h.transform.position - transform.position).sqrMagnitude > def.alertRadius * def.alertRadius) continue;
+            if (h.TryGetComponent<UnitAI>(out var ally)) ally.Alert(false);
+        }
     }
 
     void FollowLeader()
@@ -384,7 +399,9 @@ public class UnitAI : MonoBehaviour
             Vector3 p = transform.position + Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward * 5f;
             FX.SpawnPortal(p);
             yield return new WaitForSeconds(0.15f);
-            spawned.Add(Spawn(def.minion, p, transform.rotation, Team.Enemy, 1f, 1f, false).Health);
+            var minion = Spawn(def.minion, p, transform.rotation, Team.Enemy, 1f, 1f, false);
+            minion.Alert(false);
+            spawned.Add(minion.Health);
         }
         ShadowArmy.OnWaveStarted(spawned);
         yield return new WaitForSeconds(0.8f);
@@ -429,6 +446,7 @@ public class UnitAI : MonoBehaviour
     void OnDamaged(float amount, Vector3 from)
     {
         Rig.Flash();
+        if (!isShadow) Alert(true);
         if (def.isBoss || busy) return;
         Rig.Hit();
         lockUntil = Time.time + 0.18f;
