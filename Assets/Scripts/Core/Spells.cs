@@ -64,8 +64,12 @@ public class Spells : MonoBehaviour
         m.startColor = new Color(0.08f, 0.04f, 0.03f, 0.5f);
         em = smoke.emission; em.rateOverTime = 18f;
         smoke.Play();
-        var light = core.gameObject.AddComponent<Light>();
-        light.type = LightType.Point; light.color = c; light.range = 6f * size; light.intensity = 5f; light.shadows = LightShadows.None;
+        if (!Perf.Mobile)
+        {
+            var light = core.gameObject.AddComponent<Light>();
+            light.type = LightType.Point; light.color = c; light.range = 6f * size; light.intensity = 5f; light.shadows = LightShadows.None;
+        }
+        else { em = trail.emission; em.rateOverTime = 35f; em = smoke.emission; em.rateOverTime = 8f; }
 
         float travelled = 0f;
         Vector3 hitPos = from;

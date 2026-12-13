@@ -20,7 +20,7 @@ public class FX : MonoBehaviour
 
     public static void ResetTime()
     {
-        Paused = false; Trauma = 0f; hitStopUntil = slowUntil = 0f; slowScale = 1f; Time.timeScale = 1f;
+        Paused = false; Trauma = 0f; hitStopUntil = slowUntil = 0f; slowScale = 1f; Time.timeScale = 1f; Perf.ActiveFxLights = 0;
     }
     public static void SetPaused(bool p) { Paused = p; Time.timeScale = p ? 0f : 1f; _ = I; }
     public static void Shake(float amount) => Trauma = Mathf.Min(1f, Trauma + amount);
@@ -186,7 +186,7 @@ public class FX : MonoBehaviour
         main.gravityModifier = gravity;
         main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         var sh = ps.shape; sh.radius = Mathf.Max(0.01f, radius);
-        var em = ps.emission; em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+        var em = ps.emission; em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Perf.Count(count)) });
         ps.Play();
         Destroy(ps.gameObject, life + 0.6f);
         return ps;
@@ -252,6 +252,8 @@ public class FX : MonoBehaviour
 
     public static void Flash(Vector3 pos, Color c, float intensity, float range, float dur)
     {
+        if (Perf.ActiveFxLights >= Perf.MaxFxLights) return; // на телефоне ограничиваем число динамических источников
+        Perf.ActiveFxLights++;
         var go = new GameObject("Flash");
         go.transform.position = pos;
         var l = go.AddComponent<Light>();
@@ -263,6 +265,7 @@ public class FX : MonoBehaviour
     {
         float t = 0f;
         while (t < dur && l) { t += Time.deltaTime; l.intensity = i0 * (1f - t / dur); yield return null; }
+        Perf.ActiveFxLights = Mathf.Max(0, Perf.ActiveFxLights - 1);
         if (l) Destroy(l.gameObject);
     }
 
