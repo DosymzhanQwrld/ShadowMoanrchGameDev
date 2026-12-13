@@ -280,7 +280,21 @@ public class DungeonDirector : MonoBehaviour
         RemoveBarrier(lockBarrier);
         minProgress = -999f;
         state = State.BossDead;
+        if (dungeonIndex == 0 && !PlayerController.FireballUnlocked)
+        {
+            PlayerController.UnlockFireball();
+            StartCoroutine(FireballUnlockedBanner());
+        }
         if (dungeonIndex < 2) StartCoroutine(OpenGate());
+    }
+
+    IEnumerator FireballUnlockedBanner()
+    {
+        HUD.Toast(Loc.T("fireball.sub"));
+        yield return new WaitForSecondsRealtime(3.6f);
+        while (arisen && PlayerController.Instance && PlayerController.Instance.InputLocked) yield return null;
+        HUD.Banner(Loc.T("fireball.title"), Loc.T("fireball.sub"), new Color(1f, 0.55f, 0.2f));
+        SoundBank.Play("summon", 0.6f, 1.4f);
     }
 
     public void TryArise()

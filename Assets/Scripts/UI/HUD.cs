@@ -11,8 +11,8 @@ public class HUD : MonoBehaviour
     static HUD inst;
 
     Canvas canvas;
-    Text objective, bannerTitle, bannerSub, bossName, hpText, qText, dashText, flurryText;
-    RectTransform hpFill, hpTrail, bossFill, bossTrail, qFill, dashFill, flurryFill;
+    Text objective, bannerTitle, bannerSub, bossName, hpText, qText, dashText, flurryText, fireText;
+    RectTransform hpFill, hpTrail, bossFill, bossTrail, qFill, dashFill, flurryFill, fireFill;
     GameObject bossRoot, ariseRoot, pausePanel, defeatPanel, finalPanel;
     Text finalStats;
     Image vignette, fade, ariseImg;
@@ -88,12 +88,14 @@ public class HUD : MonoBehaviour
         UIKit.Label(root, Loc.T("hud.monarch"), 26, UIKit.Purple, BL, new Vector2(300f, 160f), new Vector2(500f, 30f), TextAnchor.MiddleLeft, true);
         hpFill = UIKit.Bar(root, BL, new Vector2(300f, 120f), new Vector2(500f, 28f), new Color(0.2f, 0.75f, 0.35f), out hpTrail);
         hpText = UIKit.Label(root, "", 20, Color.white, BL, new Vector2(300f, 120f), new Vector2(500f, 28f));
-        qFill = UIKit.Bar(root, BL, new Vector2(132f, 62f), new Vector2(155f, 16f), UIKit.Purple, out _);
-        qText = UIKit.Label(root, Loc.T("hud.burst"), 18, Color.white, BL, new Vector2(132f, 84f), new Vector2(155f, 24f));
-        flurryFill = UIKit.Bar(root, BL, new Vector2(300f, 62f), new Vector2(155f, 16f), new Color(0.85f, 0.4f, 1f), out _);
-        flurryText = UIKit.Label(root, Loc.T("hud.flurry"), 18, Color.white, BL, new Vector2(300f, 84f), new Vector2(155f, 24f));
-        dashFill = UIKit.Bar(root, BL, new Vector2(468f, 62f), new Vector2(155f, 16f), new Color(0.4f, 0.7f, 1f), out _);
-        dashText = UIKit.Label(root, Loc.T("hud.dash"), 18, Color.white, BL, new Vector2(468f, 84f), new Vector2(155f, 24f));
+        qFill = UIKit.Bar(root, BL, new Vector2(97f, 62f), new Vector2(122f, 16f), UIKit.Purple, out _);
+        qText = UIKit.Label(root, Loc.T("hud.burst"), 16, Color.white, BL, new Vector2(97f, 84f), new Vector2(122f, 24f));
+        flurryFill = UIKit.Bar(root, BL, new Vector2(232f, 62f), new Vector2(122f, 16f), new Color(0.85f, 0.4f, 1f), out _);
+        flurryText = UIKit.Label(root, Loc.T("hud.flurry"), 16, Color.white, BL, new Vector2(232f, 84f), new Vector2(122f, 24f));
+        fireFill = UIKit.Bar(root, BL, new Vector2(367f, 62f), new Vector2(122f, 16f), new Color(1f, 0.5f, 0.15f), out _);
+        fireText = UIKit.Label(root, Loc.T("hud.fireball"), 16, Color.white, BL, new Vector2(367f, 84f), new Vector2(122f, 24f));
+        dashFill = UIKit.Bar(root, BL, new Vector2(502f, 62f), new Vector2(122f, 16f), new Color(0.4f, 0.7f, 1f), out _);
+        dashText = UIKit.Label(root, Loc.T("hud.dash"), 16, Color.white, BL, new Vector2(502f, 84f), new Vector2(122f, 24f));
 
         // тени
         for (int i = 0; i < slots.Length; i++)
@@ -204,6 +206,8 @@ public class HUD : MonoBehaviour
             UIKit.SetFill(qFill, p.BurstReady01);
             UIKit.SetFill(dashFill, p.DashReady01);
             UIKit.SetFill(flurryFill, p.FlurryReady01);
+            UIKit.SetFill(fireFill, p.FireballReady01);
+            fireText.color = PlayerController.FireballUnlocked && p.FireballReady01 >= 1f ? Color.white : new Color(1f, 1f, 1f, PlayerController.FireballUnlocked ? 0.45f : 0.22f);
             flurryText.color = p.FlurryReady01 >= 1f ? Color.white : new Color(1f, 1f, 1f, 0.45f);
             qText.color = p.BurstReady01 >= 1f ? Color.white : new Color(1f, 1f, 1f, 0.45f);
             dashText.color = p.DashReady01 >= 1f ? Color.white : new Color(1f, 1f, 1f, 0.45f);
