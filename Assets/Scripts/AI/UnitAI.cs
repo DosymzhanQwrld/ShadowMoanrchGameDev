@@ -64,7 +64,7 @@ public class UnitAI : MonoBehaviour
         agent.stoppingDistance = Mathf.Max(0.5f, d.attackRange * 0.7f);
         agent.avoidancePriority = d.isBoss ? 10 : Random.Range(40, 70);
 
-        home = patrolPoint = pos;
+        home = patrolPoint = transform.position;
         alerted = shadow || d.isBoss;
 
         Health.Damaged += OnDamaged;
