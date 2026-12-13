@@ -14,6 +14,8 @@ public class HUD : MonoBehaviour
     Text objective, bannerTitle, bannerSub, bossName, hpText, qText, dashText, flurryText, fireText;
     RectTransform hpFill, hpTrail, bossFill, bossTrail, qFill, dashFill, flurryFill, fireFill;
     GameObject bossRoot, ariseRoot, pausePanel, defeatPanel, finalPanel;
+    Text defeatInfo;
+    bool reviveUsed, reviveBusy;
     Text finalStats;
     Image vignette, fade, ariseImg;
     CanvasGroup bannerGroup;
@@ -145,7 +147,8 @@ public class HUD : MonoBehaviour
             (Loc.T("pause.resume"), () => SetPaused(false)),
             (Loc.T("pause.restart"), () => FadeAndLoad(SceneManager.GetActiveScene().name)),
             (Loc.T("pause.menu"), () => FadeAndLoad("MainMenu")));
-        defeatPanel = BuildMenu(root, Loc.T("defeat.title"), new Color(1f, 0.25f, 0.2f), out _,
+        defeatPanel = BuildMenu(root, Loc.T("defeat.title"), new Color(1f, 0.25f, 0.2f), out defeatInfo,
+            (Loc.T("defeat.revive"), OnReviveClicked),
             (Loc.T("defeat.retry"), () => FadeAndLoad(SceneManager.GetActiveScene().name)),
             (Loc.T("pause.menu"), () => FadeAndLoad("MainMenu")));
         finalPanel = BuildMenu(root, Loc.T("final.title"), UIKit.Gold, out finalStats,
@@ -307,8 +310,37 @@ public class HUD : MonoBehaviour
     IEnumerator DefeatRoutine()
     {
         yield return new WaitForSecondsRealtime(2.5f);
+        var p = PlayerController.Instance;
+        if (p && !p.Health.IsDead) yield break;
+        defeatInfo.text = reviveUsed ? Loc.T("defeat.revive_used") : "";
+        // кнопка воскрешения — первая в панели; одно воскрешение за подземелье
+        var btn = defeatPanel.GetComponentInChildren<Button>(true);
+        if (btn) btn.interactable = !reviveUsed;
         defeatPanel.SetActive(true);
         FX.SetPaused(true);
+        AdService.Warmup();
+    }
+
+    // ================= ВОСКРЕШЕНИЕ ЗА РЕКЛАМУ =================
+    void OnReviveClicked()
+    {
+        if (reviveUsed || reviveBusy) return;
+        reviveBusy = true;
+        defeatInfo.text = Loc.T("ad.loading");
+        AdService.I.ShowRewarded(() =>
+        {
+            reviveBusy = false;
+            reviveUsed = true;
+            defeatPanel.SetActive(false);
+            FX.SetPaused(false);
+            var p = PlayerController.Instance;
+            if (p) p.Health.Revive(3f);
+            Banner(Loc.T("revive.title"), Loc.T("revive.sub"), new Color(0.6f, 0.75f, 1f));
+        }, () =>
+        {
+            reviveBusy = false;
+            defeatInfo.text = Loc.T("ad.failed");
+        });
     }
 
     IEnumerator BannerRoutine(string title, string sub, Color c, bool big)
