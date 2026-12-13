@@ -8,7 +8,7 @@ Final project for **Game Development Fundamentals (CSS4008), Narxoz University**
 |---|---|
 | Engine | **Unity 6000.6.0f1** (Unity 6.6), URP 17.6 |
 | Platform | Android 8.0+ (API 26), ARM64, IL2CPP. Also plays in the editor and through Unity Remote 5 |
-| Input | New Input System 1.20: keyboard/mouse, gamepad, touch |
+| Input | New Input System 1.20: keyboard/mouse, gamepad, touch. Active Input Handling = **Both**, only so that Unity Remote 5 touches reach the game (see `RemoteTouchBridge`) |
 | Package | `com.dosymzhan.shadowmonarch`, version 1.2 (code 2) |
 | Languages | Қазақша, Русский, English |
 | Ads | Google Mobile Ads 11.7.0, rewarded, **test IDs only** |
@@ -16,7 +16,7 @@ Final project for **Game Development Fundamentals (CSS4008), Narxoz University**
 ## Team and ownership
 | Member | Part (from the exam list) | Main files | Proof |
 |---|---|---|---|
-| **Dosymzhan** (captain) | Player + controls | `Core/PlayerController.cs`, `UI/TouchControls.cs`, `Core/ThirdPersonCamera.cs` | [Docs/parts/PLAYER_CONTROLS.md](Docs/parts/PLAYER_CONTROLS.md) |
+| **Dosymzhan** (captain) | Player + controls | `Core/PlayerController.cs`, `UI/TouchControls.cs`, `Core/ThirdPersonCamera.cs`, `Core/RemoteTouchBridge.cs`, `Editor/UnityRemoteSetup.cs` | [Docs/parts/PLAYER_CONTROLS.md](Docs/parts/PLAYER_CONTROLS.md) |
 | **Dosymzhan** | Levels + balance | `Editor/ShadowMonarchBuilder.cs` (level generation), `Core/DungeonDirector.cs`, `Resources/Units/*.asset` | [Docs/parts/LEVELS_BALANCE.md](Docs/parts/LEVELS_BALANCE.md) |
 | **Dosymzhan** | Saves + settings | `Core/SaveSystem.cs`, `Core/ShadowArmy.cs` (save), settings in `UI/MainMenu.cs` | [Docs/parts/SAVES_SETTINGS.md](Docs/parts/SAVES_SETTINGS.md) |
 | **Dosymzhan** | Ads + performance | `Core/AdService.cs`, `Core/Perf.cs`, `Core/Pool.cs`, `UI/FPSCounter.cs` | [Docs/parts/ADS_PERFORMANCE.md](Docs/parts/ADS_PERFORMANCE.md), [Docs/PERFORMANCE.md](Docs/PERFORMANCE.md) |
@@ -75,6 +75,8 @@ Nothing is imported from asset stores:
 | `DungeonDirector` | Level flow: waves by distance along the path, barriers, boss fight, ARISE, portal, records |
 | `UnitAI` + `UnitDef` | Enemies, bosses and shadows: states, melee and ranged attacks, boss skills (slam, charge, summon, volley, meteor, blink). Every number comes from the `UnitDef` asset |
 | `PlayerController` | Player movement and skills; reads keyboard, gamepad and `TouchControls` |
+| `TouchControls` | On-screen joystick, swipe camera and skill buttons. Reads every touchscreen; shown automatically on a phone and while Unity Remote is connected |
+| `RemoteTouchBridge` | Editor only. Copies Unity Remote 5 touches (legacy `Input.touches`) into a virtual Input System touchscreen, with a fresh id per touch, so the buttons and menus work from an iPhone |
 | `Health` | HP, damage, death, revive. Static `Health.All` list and `DealArea` for splash damage |
 | `ShadowArmy` | Raised shadows (max 3), saved in PlayerPrefs, summoned with 1–3 / R |
 | `SaveSystem` | All save keys, repairs broken values at boot, records (best time per dungeon) |
@@ -115,7 +117,18 @@ Nothing is imported from asset stores:
    - **AAB:** turn on "Build App Bundle (Google Play)" → Build → `ShadowMonarch.aab`.
 6. Both go into `TeamName_OR1_Final.zip`. Never put the keystore in the ZIP or in git.
 
-Store page draft, privacy policy and screenshots: [Docs/STORE.md](Docs/STORE.md), [Docs/PRIVACY_POLICY.md](Docs/PRIVACY_POLICY.md).
+Store page draft, privacy policy and screenshots: [Docs/STORE.md](Docs/STORE.md), [Docs/PRIVACY_POLICY.md](Docs/PRIVACY_POLICY.md). The same store page as a PDF: [Docs/store/STORE_PAGE_DRAFT.pdf](Docs/store/STORE_PAGE_DRAFT.pdf).
+
+## Submission (captain uploads once for the team)
+| File | Where it comes from |
+|---|---|
+| `ShadowMonarch.aab` + `ShadowMonarch.apk` | Signed build, see "Signed build" above |
+| `README.md` + `DECISIONS.md` | This repository, in the ZIP |
+| `STORE_PAGE_DRAFT.pdf` | `Docs/store/STORE_PAGE_DRAFT.pdf`. Privacy link: <https://github.com/DosymzhanQwrld/ShadowMoanrchGameDev/blob/main/Docs/PRIVACY_POLICY.md> |
+| Slides (PDF, 8–10 slides) | Made by the captain |
+| Git link | <https://github.com/DosymzhanQwrld/ShadowMoanrchGameDev> (in the upload comment) |
+
+Every member also uploads their own proof (`Docs/parts/…`) and a 2–3 minute video in English.
 
 ## Asset licences
 | Asset | Source | Licence |
