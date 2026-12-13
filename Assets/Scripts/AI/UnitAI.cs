@@ -242,7 +242,9 @@ public class UnitAI : MonoBehaviour
     {
         busy = true;
         float dur = 0.75f * Mathf.Sqrt(scale) / speedMul;
+        Rig.lunge = 0.35f;
         Rig.PlayAttack(Random.Range(0, 3), dur);
+        EnemyFX.WindUp(Rig.HandR, Rig.GlowColor, scale, dur * 0.42f);
         yield return new WaitForSeconds(dur * 0.42f);
         if (!Health.IsDead)
         {
@@ -259,6 +261,7 @@ public class UnitAI : MonoBehaviour
     IEnumerator Cast()
     {
         busy = true;
+        Rig.lunge = 0f;
         Rig.PlayAttack(0, 0.8f);
         SoundBank.Play("cast", 0.5f);
         yield return new WaitForSeconds(0.38f);

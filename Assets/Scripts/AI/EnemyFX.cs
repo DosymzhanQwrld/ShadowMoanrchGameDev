@@ -13,6 +13,13 @@ public static class EnemyFX
         Sprite("AlertDot", owner, top - Vector3.up * 0.2f * size, new Vector2(0.22f, 0.22f) * size, c, 0.9f);
     }
 
+    /// Блик на оружии в начале замаха — игрок видит, что сейчас будет удар.
+    public static void WindUp(Transform hand, Color c, float scale, float life)
+    {
+        Sprite("WindUpGlint", hand, Vector3.zero, new Vector2(1.1f, 0.14f) * scale, c, life, 0.2f);
+        Sprite("WindUpCore", hand, Vector3.zero, new Vector2(0.35f, 0.35f) * scale, c, life, 0.2f);
+    }
+
     /// Светящийся квадрат, который всегда повёрнут к камере и исчезает через life секунд.
     static EnemySprite Sprite(string name, Transform follow, Vector3 offset, Vector2 size, Color c, float life, float growFrom = 1.8f)
     {

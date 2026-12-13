@@ -9,6 +9,7 @@ public class CharacterRig : MonoBehaviour
     public Transform Model { get; private set; }
     public Transform HandR => handR ? handR : transform;
     [HideInInspector] public float speed;
+    [HideInInspector] public float lunge;       // выпад вперёд при ударе (в локальных метрах), только у врагов
     [HideInInspector] public bool lookAround;   // враг на патруле остановился и осматривается
 
     Transform hips, torso, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR, cape, coat, wingL, wingR, handR;
@@ -470,6 +471,15 @@ public class CharacterRig : MonoBehaviour
             qArmL = Quaternion.Slerp(qArmL, Quaternion.Euler(-40f, 0f, -70f), w);
             qArmR = Quaternion.Slerp(qArmR, Quaternion.Euler(-40f, 0f, 70f), w);
             torsoPitch -= 16f * w;
+        }
+
+        // выпад: чуть назад на замахе, вперёд на ударе и обратно
+        if (spawnT >= 1f)
+        {
+            float z = 0f, p = attackT;
+            if (p >= 0f && lunge > 0f)
+                z = p < 0.4f ? -0.35f * (p / 0.4f) : p < 0.6f ? Mathf.Lerp(-0.35f, 1f, (p - 0.4f) / 0.2f) : Mathf.Lerp(1f, 0f, (p - 0.6f) / 0.4f);
+            Model.localPosition = new Vector3(0f, 0f, z * lunge * scale);
         }
 
         // --- поклон (Arise) ---
