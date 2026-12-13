@@ -15,6 +15,7 @@ public class HUD : MonoBehaviour
     RectTransform hpFill, hpTrail, bossFill, bossTrail, qFill, dashFill, flurryFill, fireFill;
     GameObject bossRoot, ariseRoot, pausePanel, defeatPanel, finalPanel;
     Text defeatInfo;
+    Text helpLabel; // подсказка клавиш WASD — на телефоне/Unity Remote скрываем
     bool reviveUsed, reviveBusy;
     Text finalStats;
     Image vignette, fade, ariseImg;
@@ -133,7 +134,7 @@ public class HUD : MonoBehaviour
         bannerSub = UIKit.Label(bannerRect, "", 30, new Color(0.9f, 0.9f, 1f), C, new Vector2(0f, -45f), new Vector2(1600f, 40f));
 
         // подсказки
-        UIKit.Label(root,
+        helpLabel = UIKit.Label(root,
             Loc.T("hud.help"),
             16, new Color(1f, 1f, 1f, 0.55f), BR, new Vector2(-250f, 70f), new Vector2(460f, 100f), TextAnchor.LowerRight);
 
@@ -192,6 +193,7 @@ public class HUD : MonoBehaviour
     // ================= ОБНОВЛЕНИЕ =================
     void Update()
     {
+        if (helpLabel && helpLabel.enabled == TouchControls.Active) helpLabel.enabled = !TouchControls.Active;
         var kb = Keyboard.current;
         bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Pause);
         if (pausePressed && !ended && !defeatPanel.activeSelf) SetPaused(!paused);
