@@ -9,8 +9,8 @@ public static class EnemyFX
         Color c = new(1f, 0.25f, 0.1f);
         float size = Mathf.Max(1f, height / 1.8f);
         Vector3 top = Vector3.up * (height + 0.55f * size);
-        Sprite("AlertBar", owner, top + Vector3.up * 0.22f * size, new Vector2(0.2f, 0.6f) * size, c, 0.9f);
-        Sprite("AlertDot", owner, top - Vector3.up * 0.2f * size, new Vector2(0.22f, 0.22f) * size, c, 0.9f);
+        Sprite("AlertBar", owner, top + Vector3.up * 0.22f * size, new Vector2(0.34f, 0.85f) * size, c, 0.9f);
+        Sprite("AlertDot", owner, top - Vector3.up * 0.2f * size, new Vector2(0.36f, 0.36f) * size, c, 0.9f);
     }
 
     /// Блик на оружии в начале замаха — игрок видит, что сейчас будет удар.
@@ -52,7 +52,7 @@ public static class EnemyFX
             cube = tmp.GetComponent<MeshFilter>().sharedMesh;
             Object.Destroy(tmp);
         }
-        var mat = FX.Lit(new Color(0.16f, 0.13f, 0.12f), 0.1f, 0f, c * 0.35f);
+        var mat = FX.Lit(new Color(0.09f, 0.075f, 0.07f), 0.1f, 0f, c * 0.07f);
         int count = Perf.Mobile ? 9 : 14;
         for (int i = 0; i < count; i++)
         {
