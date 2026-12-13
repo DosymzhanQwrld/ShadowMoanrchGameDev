@@ -11,10 +11,20 @@ public static class Perf
     public static float Particles => Mobile ? 0.6f : 1f;
     public static int ActiveFxLights;
 
+    /// Пулинг эффектов (частицы, вспышки, декали). Выключается только для замера Profiler "до/после":
+    /// в настройках или PlayerPrefs "SM_Pool" = 0.
+    public static bool Pooling
+    {
+        get => pooling;
+        set { pooling = value; PlayerPrefs.SetInt("SM_Pool", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+    static bool pooling = true;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
     {
         ActiveFxLights = 0;
+        pooling = PlayerPrefs.GetInt("SM_Pool", 1) == 1;
         Mobile = Application.isMobilePlatform;
 #if UNITY_EDITOR
         var t = UnityEditor.EditorUserBuildSettings.activeBuildTarget;
