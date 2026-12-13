@@ -178,8 +178,8 @@ public static class ShadowMonarchBuilder
         AssetDatabase.CreateAsset(p, path);
         var b = p.Add<Bloom>(); b.intensity.Override(bloom); b.threshold.Override(0.9f); b.scatter.Override(0.72f);
         var t = p.Add<Tonemapping>(); t.mode.Override(TonemappingMode.ACES);
-        var ca = p.Add<ColorAdjustments>(); ca.colorFilter.Override(filter); ca.contrast.Override(contrast); ca.saturation.Override(saturation); ca.postExposure.Override(0.15f);
-        var v = p.Add<Vignette>(); v.intensity.Override(vignette); v.color.Override(vigColor); v.smoothness.Override(0.45f);
+        var ca = p.Add<ColorAdjustments>(); ca.colorFilter.Override(filter); ca.contrast.Override(contrast); ca.saturation.Override(saturation); ca.postExposure.Override(Exposure);
+        var v = p.Add<Vignette>(); v.intensity.Override(vignette * VignetteScale); v.color.Override(vigColor); v.smoothness.Override(0.45f);
         foreach (var c in p.components) { c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(c, p); }
         EditorUtility.SetDirty(p);
         AssetDatabase.SaveAssets();
@@ -476,24 +476,27 @@ public static class ShadowMonarchBuilder
         noCol = false;
     }
 
+    // Общая яркость подземелий (на телефоне тёмные сцены плохо видны): усиление окружающего света, солнца и экспозиции.
+    const float AmbientBoost = 1.45f, SunBoost = 1.3f, FogThin = 0.8f, Exposure = 0.45f, VignetteScale = 0.75f;
+
     static void Lighting(Material sky, Color ambSky, Color ambEq, Color ambGround, Color fog, float fogDensity, Color sun, float sunIntensity, Vector3 sunEuler)
     {
         RenderSettings.skybox = sky;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = ambSky;
-        RenderSettings.ambientEquatorColor = ambEq;
-        RenderSettings.ambientGroundColor = ambGround;
+        RenderSettings.ambientSkyColor = ambSky * AmbientBoost;
+        RenderSettings.ambientEquatorColor = ambEq * AmbientBoost;
+        RenderSettings.ambientGroundColor = ambGround * AmbientBoost;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = fog;
-        RenderSettings.fogDensity = fogDensity;
+        RenderSettings.fogDensity = fogDensity * FogThin;
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
         RenderSettings.reflectionIntensity = 0.5f;
         if (sunIntensity <= 0f) { RenderSettings.sun = null; return; }
         var l = new GameObject("Directional Light").AddComponent<Light>();
         l.type = LightType.Directional;
         l.color = sun;
-        l.intensity = sunIntensity;
+        l.intensity = sunIntensity * SunBoost;
         l.shadows = LightShadows.Soft;
         l.shadowStrength = 0.85f;
         l.transform.rotation = Quaternion.Euler(sunEuler);
