@@ -27,6 +27,20 @@ public static class EnemyFX
         Sprite("ChargeCore", hand, Vector3.zero, Vector2.one * 0.45f * scale, Color.Lerp(c, Color.white, 0.6f), time, 0.1f).GrowTime = time;
     }
 
+    /// Постоянная красная аура босса в ярости. Дочерний объект — гаснет сама, когда босс умирает.
+    public static void RageAura(Transform boss, float scale)
+    {
+        var ps = FX.MakePS("RageAura", boss.position, Quaternion.Euler(-90f, 0f, 0f), boss, FX.FXMat(true, FX.Tex.Dot, 3f), true);
+        var m = ps.main;
+        m.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
+        m.startSpeed = new ParticleSystem.MinMaxCurve(1f * scale, 2.2f * scale);
+        m.startSize = new ParticleSystem.MinMaxCurve(0.06f * scale, 0.18f * scale);
+        m.startColor = new Color(1f, 0.18f, 0.05f);
+        var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 6f; sh.radius = 0.5f * scale;
+        var em = ps.emission; em.rateOverTime = Perf.Mobile ? 18f : 35f;
+        ps.Play();
+    }
+
     static Mesh cube;
 
     /// Каменные шипы вырастают из земли там, куда босс ударил (Slam).

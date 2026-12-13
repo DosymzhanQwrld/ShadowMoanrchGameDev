@@ -413,6 +413,8 @@ public class UnitAI : MonoBehaviour
         busy = true; summonedMinions = true; enraged = true; speedMul = 1.25f;
         Stop();
         Rig.PlayAttack(2, 1.2f);
+        Rig.PlayAlert();
+        EnemyFX.RageAura(transform, scale);
         SoundBank.Play("roar", 1f, 0.8f);
         FX.Shake(0.5f);
         HUD.Banner(Loc.T("boss.rage"), Loc.F("boss.rage_sub", Loc.Unit(def)), new Color(1f, 0.3f, 0.2f));
