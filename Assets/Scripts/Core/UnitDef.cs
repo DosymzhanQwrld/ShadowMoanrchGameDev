@@ -24,6 +24,12 @@ public class UnitDef : ScriptableObject
     [Tooltip("Заметив игрока или получив урон, будит союзников в этом радиусе")]
     public float alertRadius = 9f;
 
+    [Header("Ranged")]
+    [Tooltip("Стрелок отступает, если игрок ближе этой дистанции; 0 — не отступает")]
+    public float retreatRange = 0f;
+    [Tooltip("Сколько секунд подряд можно отступать, потом нужно атаковать")]
+    public float retreatTime = 1.2f;
+
     [Header("Boss")]
     public bool isBoss;
     public bool canSlam, canCharge, canSummon;

@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// Состояния ИИ: стоит, патрулирует, преследует, атакует, мёртв.
-public enum UnitState { Idle, Patrol, Chase, Attack, Dead }
+/// Состояния ИИ: стоит, патрулирует, преследует, атакует, отступает, мёртв.
+public enum UnitState { Idle, Patrol, Chase, Attack, Retreat, Dead }
 
 /// ИИ для врагов, боссов и теней (команда определяет, кого атаковать).
 /// Сержан: поведение настраивается через UnitDef (Resources/Units), спец-атаки боссов — ниже.
@@ -23,7 +23,7 @@ public class UnitAI : MonoBehaviour
     float dmg, scale, nextAttack, nextThink, nextPath, nextSlam, nextCharge, nextVolley, nextMeteor, nextBlink, lockUntil, speedMul = 1f;
     bool busy, summonedMinions, enraged, alerted;
     Vector3 home, patrolPoint;
-    float patrolWait;
+    float patrolWait, retreatUntil, nextRetreat;
 
     public static UnitAI Spawn(UnitDef d, Vector3 pos, Quaternion rot, Team team, float hpMul, float dmgMul, bool shadow)
     {
@@ -117,6 +117,9 @@ public class UnitAI : MonoBehaviour
             case UnitState.Chase:
                 Chase(target.transform.position);
                 break;
+            case UnitState.Retreat:
+                Chase(transform.position - to.normalized * 4f);
+                break;
             case UnitState.Attack:
                 Stop(); Face(to);
                 if (Time.time >= nextAttack) StartCoroutine(def.style == AttackStyle.Ranged ? Cast() : Melee());
@@ -130,7 +133,19 @@ public class UnitAI : MonoBehaviour
     UnitState DecideState(float dist)
     {
         if (!target) return !isShadow && def.patrolRadius > 0f ? UnitState.Patrol : UnitState.Idle;
-        return dist > AttackDistance ? UnitState.Chase : UnitState.Attack;
+        if (dist > AttackDistance) return UnitState.Chase;
+        return ShouldRetreat(dist) ? UnitState.Retreat : UnitState.Attack;
+    }
+
+    /// Маг отбегает короткими рывками: retreatTime секунд, затем пауза, чтобы игрок мог его догнать.
+    bool ShouldRetreat(float dist)
+    {
+        if (def.retreatRange <= 0f || isShadow) return false;
+        if (Time.time < retreatUntil) return true;
+        if (dist >= def.retreatRange || Time.time < nextRetreat) return false;
+        retreatUntil = Time.time + def.retreatTime;
+        nextRetreat = retreatUntil + 2f;
+        return true;
     }
 
     /// Спец-атаки боссов по приоритету. true — навык запущен.
@@ -200,7 +215,7 @@ public class UnitAI : MonoBehaviour
     {
         if (!AgentOK) return;
         agent.isStopped = false;
-        agent.stoppingDistance = Mathf.Max(0.5f, def.attackRange * 0.7f);
+        agent.stoppingDistance = State == UnitState.Retreat ? 0.2f : Mathf.Max(0.5f, def.attackRange * 0.7f);
         agent.speed = def.moveSpeed * speedMul * (isShadow ? 1.25f : 1f);
         if (Time.time >= nextPath) { nextPath = Time.time + 0.2f; agent.SetDestination(pos); }
     }
