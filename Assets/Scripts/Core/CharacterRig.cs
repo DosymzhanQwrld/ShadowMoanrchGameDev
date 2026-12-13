@@ -511,7 +511,7 @@ public class CharacterRig : MonoBehaviour
         hips.localPosition = new Vector3(0f, hipY, 0f);
         torso.localRotation = Quaternion.Euler(torsoPitch, torsoYaw, 0f);
         // GetInstanceID сдвигает фазу, чтобы враги не крутили головой синхронно
-        float headYaw = lookAround ? Mathf.Sin(t * 1.7f + (GetInstanceID() % 100) * 0.3f) * 50f : 0f;
+        float headYaw = lookAround ? Mathf.Sin(t * 1.7f + (Mathf.Abs(GetHashCode()) % 100) * 0.3f) * 50f : 0f;
         head.localRotation = Quaternion.Euler(-torsoPitch * 0.4f + (kneelW * 20f), headYaw, 0f);
         if (cape) cape.localRotation = Quaternion.Euler(8f + a * 35f + Mathf.Sin(t * 7f) * 3f * (0.3f + a), 0f, 0f);
         if (coat) coat.localRotation = Quaternion.Euler(6f + a * 40f + Mathf.Sin(t * 9f) * 4f * a, 0f, 0f);
