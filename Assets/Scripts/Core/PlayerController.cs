@@ -15,6 +15,8 @@ public class PlayerController : MonoBehaviour
     public float burstDamage = 75f, burstRadius = 6.5f, burstCooldown = 7f;
     public float[] flurryDamage = { 18f, 18f, 20f, 40f };
     public float flurryCooldown = 5f;
+    public float fireballDamage = 55f, fireballSplash = 2.6f, fireballCooldown = 2.5f;
+    static readonly Color FireColor = new(1f, 0.45f, 0.12f);
     public float regenPerSecond = 6f;
 
     public CharacterController Controller { get; private set; }
@@ -25,8 +27,16 @@ public class PlayerController : MonoBehaviour
     public float DashReady01 => Mathf.Clamp01(1f - (nextDash - Time.time) / dashCooldown);
     public float BurstReady01 => Mathf.Clamp01(1f - (nextBurst - Time.time) / burstCooldown);
     public float FlurryReady01 => Mathf.Clamp01(1f - (nextFlurry - Time.time) / flurryCooldown);
+    public float FireballReady01 => FireballUnlocked ? Mathf.Clamp01(1f - (nextFireball - Time.time) / fireballCooldown) : 0f;
 
-    float vy, nextDash, nextBurst, nextFlurry, nextAttack, comboResetAt, dashUntil, lastHurt, safeTimer;
+    /// Огненный шар открывается после победы над боссом первого подземелья (сохраняется в PlayerPrefs).
+    static int fireballCache = -1;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() => fireballCache = -1;
+    public static bool FireballUnlocked { get { if (fireballCache < 0) fireballCache = PlayerPrefs.GetInt("SM_Fireball", 0); return fireballCache == 1; } }
+    public static void ResetFireball() { fireballCache = 0; PlayerPrefs.DeleteKey("SM_Fireball"); }
+    public static void UnlockFireball() { fireballCache = 1; PlayerPrefs.SetInt("SM_Fireball", 1); PlayerPrefs.Save(); }
+
+    float vy, nextDash, nextBurst, nextFlurry, nextFireball, nextAttack, comboResetAt, dashUntil, lastHurt, safeTimer;
     int combo;
     bool attacking, buffered;
     Vector3 dashDir, lastSafePos;
@@ -91,6 +101,8 @@ public class PlayerController : MonoBehaviour
             if (attack) TryAttack();
             if (burst) TryBurst();
             if (flurry) TryFlurry();
+            bool fire = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame);
+            if (fire) TryFireball();
             if (kb != null)
             {
                 if (kb.digit1Key.wasPressedThisFrame) ShadowArmy.Summon(0);
@@ -266,6 +278,44 @@ public class PlayerController : MonoBehaviour
             }
             yield return new WaitForSeconds(dur * 0.6f);
         }
+        attacking = false;
+    }
+
+    // «Огненный шар» (клавиша F / LB / кнопка на экране): снаряд с лёгким самонаведением и взрывом по области
+    public void TryFireball()
+    {
+        if (!FireballUnlocked) { HUD.Toast(Loc.T("hud.fireball_locked")); return; }
+        if (Time.time < nextFireball || attacking) return;
+        nextFireball = Time.time + fireballCooldown;
+        StartCoroutine(FireballRoutine());
+    }
+
+    IEnumerator FireballRoutine()
+    {
+        attacking = true;
+        // цель — ближайший враг впереди (в конусе 70°), иначе просто вперёд
+        Health target = null; float best = 24f * 24f;
+        foreach (var h in Health.All)
+        {
+            if (h.team == Team.Player || h.IsDead) continue;
+            Vector3 d = h.transform.position - transform.position; d.y = 0f;
+            if (d.sqrMagnitude > best) continue;
+            if (d.sqrMagnitude > 4f && Vector3.Angle(transform.forward, d) > 70f) continue;
+            best = d.sqrMagnitude; target = h;
+        }
+        if (target)
+        {
+            Vector3 d = target.transform.position - transform.position; d.y = 0f;
+            if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(d);
+        }
+        Rig.PlayAttack(1, 0.4f);
+        SoundBank.Play("cast", 0.7f, 1.2f);
+        FX.Burst(Rig.HandR.position, FireColor, 14, 2f, 0.2f, 0.3f, 0f, true, 0.1f);
+        yield return new WaitForSeconds(0.16f);
+        Vector3 from = transform.position + Vector3.up * 1.25f + transform.forward * 0.7f;
+        Vector3 dir = target ? target.Center - from : transform.forward;
+        Spells.Fireball(from, dir, Team.Player, fireballDamage, fireballSplash, FireColor, 26f, target, 1.15f);
+        yield return new WaitForSeconds(0.2f);
         attacking = false;
     }
 

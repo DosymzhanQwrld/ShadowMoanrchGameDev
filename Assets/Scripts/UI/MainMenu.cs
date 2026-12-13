@@ -88,7 +88,7 @@ public class MainMenu : MonoBehaviour
         string[] labels = { Loc.T("menu.new"), Loc.T("menu.continue"), Loc.T("menu.dungeons"), Loc.T("menu.settings"), Loc.T("menu.quit") };
         System.Action[] actions =
         {
-            () => { ShadowArmy.ResetAll(); PlayerPrefs.SetInt("SM_Unlocked", 0); PlayerPrefs.DeleteKey("SM_Fireball"); Load("Dungeon1"); },
+            () => { ShadowArmy.ResetAll(); PlayerPrefs.SetInt("SM_Unlocked", 0); PlayerController.ResetFireball(); Load("Dungeon1"); },
             () => Load("Dungeon" + (unlocked + 1)),
             () => Show(levelPanel),
             () => Show(settingsPanel),
