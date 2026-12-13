@@ -152,6 +152,9 @@ public class MainMenu : MonoBehaviour
         UIKit.Label(sp, Loc.T("set.fps"), 24, new Color(0.85f, 0.8f, 1f), C, new Vector2(-260f, -168f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
         var fb = UIKit.Button(sp, FPSCounter.Enabled ? Loc.T("set.on") : Loc.T("set.off"), C, new Vector2(20f, -168f), new Vector2(155f, 52f), () => { FPSCounter.Enabled = !FPSCounter.Enabled; BuildUI(true); }, 22);
         if (FPSCounter.Enabled) fb.GetComponent<Image>().color = new Color(0.35f, 0.2f, 0.75f, 0.95f);
+        // пулинг эффектов — выключается только чтобы снять Profiler "до", по умолчанию включён
+        var pb = UIKit.Button(sp, Loc.T("set.pool") + ": " + (Perf.Pooling ? Loc.T("set.on") : Loc.T("set.off")), C, new Vector2(200f, -168f), new Vector2(190f, 52f), () => { Perf.Pooling = !Perf.Pooling; BuildUI(true); }, 20);
+        if (Perf.Pooling) pb.GetComponent<Image>().color = new Color(0.35f, 0.2f, 0.75f, 0.95f);
     }
 
     static void StretchRect(GameObject go)

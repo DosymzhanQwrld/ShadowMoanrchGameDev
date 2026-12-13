@@ -27,8 +27,36 @@ public class FX : MonoBehaviour
     public static void HitStop(float d) { _ = I; hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + d); }
     public static void SlowMo(float scale, float d) { _ = I; slowScale = scale; slowUntil = Time.unscaledTime + d; }
 
+    // ================= ПУЛЫ =================
+    ComponentPool<ParticleSystem> burstPool;
+    DelayedReleases<ParticleSystem> burstReleases;
+    ComponentPool<Light> lightPool;
+    ComponentPool<MeshRenderer> decalPool;
+
+    /// Статистика пулов для FPS-счётчика и Profiler (создано / переиспользовано).
+    public static int PoolCreated => inst ? inst.burstPool.Created + inst.lightPool.Created + inst.decalPool.Created : 0;
+    public static int PoolReused => inst ? inst.burstPool.Reused + inst.lightPool.Reused + inst.decalPool.Reused : 0;
+
+    void Awake()
+    {
+        var root = new GameObject("[Pool]").transform;
+        root.SetParent(transform, false);
+        burstPool = new ComponentPool<ParticleSystem>(root, () => MakePS("Burst", Vector3.zero, Quaternion.identity, root, null, false));
+        burstReleases = new DelayedReleases<ParticleSystem>(burstPool);
+        lightPool = new ComponentPool<Light>(root, () =>
+        {
+            var go = new GameObject("Flash");
+            go.transform.SetParent(root, false);
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point; l.shadows = LightShadows.None;
+            return l;
+        });
+        decalPool = new ComponentPool<MeshRenderer>(root, () => QuadObject("Decal", Vector3.zero, Quaternion.identity, Vector3.one, null, Color.white, root));
+    }
+
     void Update()
     {
+        burstReleases.Tick();
         float ts = Paused ? 0f : Time.unscaledTime < hitStopUntil ? 0.05f : Time.unscaledTime < slowUntil ? slowScale : 1f;
         if (!Mathf.Approximately(Time.timeScale, ts)) Time.timeScale = ts;
     }
@@ -173,10 +201,24 @@ public class FX : MonoBehaviour
         return ps;
     }
 
+    static readonly ParticleSystem.Burst[] burstBuf = new ParticleSystem.Burst[1];
+
     public static ParticleSystem Burst(Vector3 pos, Color c, int count, float speed, float size, float life,
                                        float gravity = 0f, bool additive = true, float radius = 0.2f)
     {
-        var ps = MakePS("Burst", pos, Quaternion.identity, null, additive ? FXMat(true, Tex.Dot, 3f) : FXMat(false, Tex.Smoke), false);
+        var mat = additive ? FXMat(true, Tex.Dot, 3f) : FXMat(false, Tex.Smoke);
+        ParticleSystem ps;
+        bool pooled = Perf.Pooling;
+        if (pooled)
+        {
+            ps = I.burstPool.Get();
+            ps.transform.SetPositionAndRotation(pos, Quaternion.identity);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // duration можно менять только у остановленной системы
+            var pr = ps.GetComponent<ParticleSystemRenderer>();
+            pr.sharedMaterial = mat;
+            pr.renderMode = ParticleSystemRenderMode.Billboard; // HitSpark мог переключить на Stretch
+        }
+        else ps = MakePS("Burst", pos, Quaternion.identity, null, mat, false);
         var main = ps.main;
         main.duration = 0.1f;
         main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.6f, life);
@@ -186,9 +228,11 @@ public class FX : MonoBehaviour
         main.gravityModifier = gravity;
         main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         var sh = ps.shape; sh.radius = Mathf.Max(0.01f, radius);
-        var em = ps.emission; em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Perf.Count(count)) });
+        burstBuf[0] = new ParticleSystem.Burst(0f, (short)Perf.Count(count));
+        var em = ps.emission; em.SetBursts(burstBuf); // без new[] каждый вызов — меньше мусора для GC
         ps.Play();
-        Destroy(ps.gameObject, life + 0.6f);
+        if (pooled) I.burstReleases.Add(ps, life + 0.6f);
+        else Destroy(ps.gameObject, life + 0.6f);
         return ps;
     }
 
@@ -215,12 +259,21 @@ public class FX : MonoBehaviour
 
     public static GameObject Decal(Vector3 pos, Quaternion rot, Vector3 scale, Color c, Tex tex, float life, float growFrom, bool fade)
     {
-        var r = QuadObject("Decal", pos + Vector3.up * 0.06f, rot, scale * growFrom, FXMat(true, tex, 2f), c);
+        MeshRenderer r;
+        if (Perf.Pooling)
+        {
+            r = I.decalPool.Get();
+            r.transform.SetPositionAndRotation(pos + Vector3.up * 0.06f, rot);
+            r.transform.localScale = scale * growFrom;
+            r.sharedMaterial = FXMat(true, tex, 2f);
+            SetColor(r, c);
+        }
+        else r = QuadObject("Decal", pos + Vector3.up * 0.06f, rot, scale * growFrom, FXMat(true, tex, 2f), c);
         I.StartCoroutine(I.DecalRoutine(r, scale, growFrom, c, life, fade));
         return r.gameObject;
     }
 
-    IEnumerator DecalRoutine(Renderer r, Vector3 scale, float from, Color c, float life, bool fade)
+    IEnumerator DecalRoutine(MeshRenderer r, Vector3 scale, float from, Color c, float life, bool fade)
     {
         float t = 0f;
         while (t < life)
@@ -234,7 +287,7 @@ public class FX : MonoBehaviour
             SetColor(r, cc);
             yield return null;
         }
-        if (r) Destroy(r.gameObject);
+        if (r) decalPool.Release(r);
     }
 
     public static void Shockwave(Vector3 pos, float size, Color c)
@@ -254,10 +307,9 @@ public class FX : MonoBehaviour
     {
         if (Perf.ActiveFxLights >= Perf.MaxFxLights) return; // на телефоне ограничиваем число динамических источников
         Perf.ActiveFxLights++;
-        var go = new GameObject("Flash");
-        go.transform.position = pos;
-        var l = go.AddComponent<Light>();
-        l.type = LightType.Point; l.color = c; l.range = range; l.intensity = intensity; l.shadows = LightShadows.None;
+        var l = I.lightPool.Get();
+        l.transform.position = pos;
+        l.color = c; l.range = range; l.intensity = intensity; l.shadows = LightShadows.None;
         I.StartCoroutine(I.FlashRoutine(l, intensity, dur));
     }
 
@@ -266,7 +318,7 @@ public class FX : MonoBehaviour
         float t = 0f;
         while (t < dur && l) { t += Time.deltaTime; l.intensity = i0 * (1f - t / dur); yield return null; }
         Perf.ActiveFxLights = Mathf.Max(0, Perf.ActiveFxLights - 1);
-        if (l) Destroy(l.gameObject);
+        if (l) lightPool.Release(l);
     }
 
     public static void Lightning(Vector3 a, Vector3 b, Color c, float width = 0.6f, bool sound = true)

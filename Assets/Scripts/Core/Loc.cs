@@ -80,6 +80,7 @@ public static class Loc
         ["set.off"] = new[] { "ВЫКЛ", "OFF", "ӨШІРУЛІ" },
         ["set.auto"] = new[] { "АВТО", "AUTO", "АВТО" },
         ["set.fps"] = new[] { "Показывать FPS", "Show FPS", "FPS көрсету" },
+        ["set.pool"] = new[] { "Пул", "Pool", "Пул" },
 
         // ---------- подземелья ----------
         ["dng.0"] = new[] { "Руины Небесных Врат", "Ruins of the Heavenly Gate", "Аспан Қақпасының Қирандылары" },
