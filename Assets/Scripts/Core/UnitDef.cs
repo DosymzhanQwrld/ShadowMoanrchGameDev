@@ -17,6 +17,8 @@ public class UnitDef : ScriptableObject
     [Header("Boss")]
     public bool isBoss;
     public bool canSlam, canCharge, canSummon;
+    [Tooltip("Маг-босс: веер огненных шаров, метеоры, телепорт от игрока")]
+    public bool canVolley, canMeteor, canBlink;
     public UnitDef minion;
 
     [Header("Look")]
@@ -26,4 +28,7 @@ public class UnitDef : ScriptableObject
     public Color glowColor = new(1f, 0.2f, 0.1f);
     public WeaponType weapon = WeaponType.Sword;
     public bool horns, helmet, cape, pads, wings, coat, hair;
+    [Tooltip("Облик орка-шамана: клыки, головной убор из перьев, мантия, ожерелье из костей")]
+    public bool orc;
+    public Color accentColor = new(0.75f, 0.2f, 0.15f);
 }

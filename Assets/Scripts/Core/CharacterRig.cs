@@ -17,7 +17,7 @@ public class CharacterRig : MonoBehaviour
     float scale = 1f;
     float phase, attackT = -1f, attackDur = 0.5f, hitT = 1f, flashT = -1f, deathT = -1f, spawnT = 1f, kneelW, kneelUntil;
     int variant;
-    bool dual;
+    bool dual, orcLook;
     public Color GlowColor { get; private set; }
     public bool IsAttacking => attackT >= 0f;
     public bool IsSpawning => spawnT < 1f;
@@ -98,6 +98,8 @@ public class CharacterRig : MonoBehaviour
             Part(capsule, head, new Vector3(-0.22f, 0.45f, 0.02f), new Vector3(0.04f, 0.08f, 0.04f), mArmor, new Vector3(20f, 0f, 10f));
         }
 
+        if (d.orc) BuildOrcShaman(d, asShadow, b, mBody, mArmor, mSkin, mGlow);
+
         // руки
         armL = Node("ArmL", torso, new Vector3(-0.3f * b, 0.56f, 0f));
         armR = Node("ArmR", torso, new Vector3(0.3f * b, 0.56f, 0f));
@@ -137,6 +139,7 @@ public class CharacterRig : MonoBehaviour
 
         // оружие
         dual = d.weapon == WeaponType.Daggers || d.weapon == WeaponType.Claws;
+        orcLook = d.orc;
         handR = Node("HandR", foreR, new Vector3(0f, -0.32f, 0f));
         var handL = Node("HandL", foreL, new Vector3(0f, -0.32f, 0f));
         Transform tipR = BuildWeapon(handR, d.weapon, mMetal, mArmor, mGlow);
@@ -147,6 +150,62 @@ public class CharacterRig : MonoBehaviour
         rends = Model.GetComponentsInChildren<Renderer>();
         mpb = new MaterialPropertyBlock();
         if (asShadow) AddShadowAura();
+    }
+
+    /// Орк-шаман: тяжёлая челюсть с клыками, надбровья, острые уши, корона из перьев,
+    /// меховая накидка, ожерелье из костей и длинная мантия. Тень получает тот же силуэт в чёрном.
+    void BuildOrcShaman(UnitDef d, bool asShadow, float b, Material mBody, Material mArmor, Material mSkin, Material mGlow)
+    {
+        Material bone = asShadow ? mArmor : FX.Lit(new Color(0.86f, 0.82f, 0.7f), 0.35f);
+        Material fur = asShadow ? mBody : FX.Lit(new Color(0.22f, 0.16f, 0.12f), 0.05f);
+        Material feather = asShadow ? mArmor : FX.Lit(d.accentColor, 0.2f);
+        Material feather2 = asShadow ? mBody : FX.Lit(Color.Lerp(d.accentColor, Color.black, 0.55f), 0.2f);
+        Material robe = asShadow ? mBody : FX.Lit(d.armorColor, 0.15f);
+        Material trim = asShadow ? mArmor : FX.Lit(Color.Lerp(d.accentColor, new Color(0.9f, 0.7f, 0.3f), 0.6f), 0.5f, 0.6f);
+
+        // лицо
+        Part(sphere, head, new Vector3(0f, 0.02f, 0.06f), new Vector3(0.27f, 0.17f, 0.22f), mSkin);          // массивная челюсть
+        Part(cube, head, new Vector3(0f, 0.17f, 0.115f), new Vector3(0.24f, 0.045f, 0.06f), mSkin, new Vector3(-12f, 0f, 0f)); // надбровья
+        Part(sphere, head, new Vector3(0f, 0.09f, 0.14f), new Vector3(0.07f, 0.06f, 0.07f), mSkin);          // приплюснутый нос
+        foreach (float s in new[] { -1f, 1f })
+        {
+            Part(capsule, head, new Vector3(0.065f * s, 0.02f, 0.15f), new Vector3(0.028f, 0.05f, 0.028f), bone, new Vector3(-10f, 0f, -12f * s)); // клыки
+            Part(cube, head, new Vector3(0.15f * s, 0.12f, -0.01f), new Vector3(0.12f, 0.035f, 0.05f), mSkin, new Vector3(0f, -20f * s, 25f * s)); // уши
+        }
+
+        // корона из перьев
+        var crown = Node("FeatherCrown", head, new Vector3(0f, 0.2f, -0.02f));
+        Part(cylinder, crown, Vector3.zero, new Vector3(0.3f, 0.03f, 0.3f), trim);
+        for (int i = 0; i < 11; i++)
+        {
+            float a = Mathf.Lerp(-80f, 80f, i / 10f);
+            float len = 0.32f + 0.12f * (1f - Mathf.Abs(a) / 80f);
+            var f = Node("Feather", crown, Vector3.zero);
+            f.localRotation = Quaternion.Euler(-18f, 0f, a);
+            Part(cube, f, new Vector3(0f, len * 0.5f + 0.05f, -0.06f), new Vector3(0.05f, len, 0.012f), i % 2 == 0 ? feather : feather2);
+            Part(cube, f, new Vector3(0f, len + 0.04f, -0.06f), new Vector3(0.03f, 0.05f, 0.014f), mGlow);
+        }
+        Part(sphere, crown, new Vector3(0f, 0.02f, 0.15f), new Vector3(0.06f, 0.06f, 0.03f), mGlow); // самоцвет во лбу
+
+        // меховая накидка и ожерелье из костей
+        foreach (float s in new[] { -1f, 1f })
+            Part(sphere, torso, new Vector3(0.22f * s * b, 0.6f, -0.01f), new Vector3(0.28f * b, 0.18f, 0.34f * b), fur);
+        Part(sphere, torso, new Vector3(0f, 0.63f, -0.08f), new Vector3(0.42f * b, 0.16f, 0.24f * b), fur);
+        for (int i = 0; i < 9; i++)
+        {
+            float a = Mathf.Lerp(-70f, 70f, i / 8f) * Mathf.Deg2Rad;
+            Vector3 p = new(Mathf.Sin(a) * 0.2f * b, 0.5f - Mathf.Cos(a) * 0.06f, 0.15f * b + Mathf.Cos(a) * 0.02f);
+            if (i == 4) Part(sphere, torso, p + Vector3.down * 0.04f, new Vector3(0.09f, 0.1f, 0.06f), bone); // черепок
+            else Part(capsule, torso, p, new Vector3(0.025f, 0.045f, 0.025f), bone);
+        }
+
+        // длинная мантия до щиколоток
+        var skirt = Node("Robe", hips, new Vector3(0f, -0.02f, 0f));
+        Part(cube, skirt, new Vector3(0f, -0.38f, 0f), new Vector3(0.5f * b, 0.72f, 0.34f * b), robe);
+        Part(cube, skirt, new Vector3(0f, -0.74f, 0f), new Vector3(0.56f * b, 0.06f, 0.38f * b), trim);
+        Part(cube, skirt, new Vector3(0f, -0.38f, 0.172f * b), new Vector3(0.1f, 0.72f, 0.01f), trim);
+        Part(cube, torso, new Vector3(0f, 0.04f, 0f), new Vector3(0.5f * b, 0.07f, 0.32f * b), trim); // пояс
+        coat = skirt; // развевается при ходьбе как плащ
     }
 
     Transform BuildArm(Transform arm, float side, UnitDef d, Material mBody, Material mArmor, Material mSkin)
@@ -202,6 +261,14 @@ public class CharacterRig : MonoBehaviour
             case WeaponType.Staff:
                 Part(cylinder, hand, new Vector3(0f, 0f, 0.35f), new Vector3(0.04f, 0.8f, 0.04f), armor, new Vector3(90f, 0f, 0f));
                 Part(sphere, hand, new Vector3(0f, 0f, 1.2f), new Vector3(0.18f, 0.18f, 0.18f), glow);
+                if (orcLook)
+                {
+                    // посох шамана: черепок с рогами и обмотка
+                    Part(sphere, hand, new Vector3(0f, 0.02f, 1.02f), new Vector3(0.17f, 0.15f, 0.17f), armor);
+                    Part(capsule, hand, new Vector3(0.12f, 0.08f, 1.08f), new Vector3(0.04f, 0.12f, 0.04f), armor, new Vector3(30f, 0f, -50f));
+                    Part(capsule, hand, new Vector3(-0.12f, 0.08f, 1.08f), new Vector3(0.04f, 0.12f, 0.04f), armor, new Vector3(30f, 0f, 50f));
+                    for (int i = 0; i < 3; i++) Part(cylinder, hand, new Vector3(0f, 0f, 0.55f + i * 0.12f), new Vector3(0.055f, 0.02f, 0.055f), metal, new Vector3(90f, 0f, 0f));
+                }
                 tip.localPosition = new Vector3(0f, 0f, 1.2f);
                 break;
             case WeaponType.Daggers:
