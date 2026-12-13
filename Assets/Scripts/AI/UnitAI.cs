@@ -16,7 +16,7 @@ public class UnitAI : MonoBehaviour
     NavMeshAgent agent;
     CapsuleCollider col;
     Health target;
-    float dmg, scale, nextAttack, nextThink, nextPath, nextSlam, nextCharge, lockUntil, speedMul = 1f;
+    float dmg, scale, nextAttack, nextThink, nextPath, nextSlam, nextCharge, nextVolley, nextMeteor, nextBlink, lockUntil, speedMul = 1f;
     bool busy, summonedMinions, enraged;
 
     public static UnitAI Spawn(UnitDef d, Vector3 pos, Quaternion rot, Team team, float hpMul, float dmgMul, bool shadow)
@@ -64,6 +64,9 @@ public class UnitAI : MonoBehaviour
         nextAttack = Time.time + Random.Range(1.2f, 2f);
         nextSlam = Time.time + 4f;
         nextCharge = Time.time + 7f;
+        nextVolley = Time.time + 3f;
+        nextMeteor = Time.time + 6f;
+        nextBlink = Time.time + 2f;
     }
 
     bool AgentOK => agent && agent.enabled && agent.isOnNavMesh;
@@ -94,6 +97,9 @@ public class UnitAI : MonoBehaviour
             if (!summonedMinions && def.canSummon && def.minion && !isShadow && Health.Percent < 0.5f) { StartCoroutine(SummonMinions()); return; }
             if (def.canSlam && dist < 6f && Time.time >= nextSlam) { StartCoroutine(Slam()); return; }
             if (def.canCharge && dist > 7f && dist < 22f && Time.time >= nextCharge) { StartCoroutine(Charge(to.normalized)); return; }
+            if (def.canBlink && dist < 4f && Time.time >= nextBlink) { StartCoroutine(Blink(to)); return; }
+            if (def.canMeteor && dist < 26f && Time.time >= nextMeteor) { StartCoroutine(MeteorRain()); return; }
+            if (def.canVolley && dist < 20f && Time.time >= nextVolley) { StartCoroutine(Volley(to)); return; }
         }
 
         if (def.style == AttackStyle.Ranged)
@@ -170,9 +176,82 @@ public class UnitAI : MonoBehaviour
         SoundBank.Play("cast", 0.5f);
         yield return new WaitForSeconds(0.38f);
         if (!Health.IsDead && target)
-            FX.Projectile(Rig.HandR.position + transform.forward * 0.5f, target.Center, 14f, Health.team, dmg, Rig.GlowColor);
+        {
+            Vector3 from = Rig.HandR.position + transform.forward * 0.5f * scale;
+            float size = def.isBoss ? 1.3f : 0.85f;
+            Spells.Fireball(from, target.Center - from, Health.team, dmg, def.isBoss ? 2.2f : 1.2f, Rig.GlowColor,
+                            def.isBoss ? 19f : 15f, def.isBoss ? target : null, size);
+        }
         yield return new WaitForSeconds(0.42f);
         nextAttack = Time.time + def.attackCooldown * Random.Range(0.8f, 1.3f);
+        busy = false;
+    }
+
+    // ================= МАГ-БОСС =================
+    /// Веер из пяти огненных шаров.
+    IEnumerator Volley(Vector3 to)
+    {
+        busy = true; Stop();
+        FaceNow(to);
+        Rig.PlayAttack(2, 1f);
+        SoundBank.Play("cast", 0.8f, 0.8f);
+        if (!isShadow) HUD.Toast(Loc.F("boss.volley", Loc.Unit(def)));
+        FX.Burst(Rig.HandR.position, Rig.GlowColor, 30, 3f, 0.3f, 0.6f, -0.5f, true, 0.4f);
+        yield return new WaitForSeconds(0.5f);
+        int n = enraged ? 7 : 5;
+        for (int i = 0; i < n && !Health.IsDead; i++)
+        {
+            float ang = Mathf.Lerp(-32f, 32f, n == 1 ? 0.5f : i / (float)(n - 1));
+            Vector3 from = transform.position + Vector3.up * 1.4f * scale + transform.forward * 0.8f * scale;
+            Vector3 dir = Quaternion.Euler(0f, ang, 0f) * transform.forward;
+            if (target) dir.y = Mathf.Clamp((target.Center.y - from.y) / 10f, -0.3f, 0.3f);
+            Spells.Fireball(from, dir, Health.team, dmg * 0.8f, 1.8f, Rig.GlowColor, 17f, null, 1.1f);
+            yield return new WaitForSeconds(0.06f);
+        }
+        yield return new WaitForSeconds(0.5f);
+        nextVolley = Time.time + (enraged ? 5f : 7f);
+        nextAttack = Time.time + 1f;
+        busy = false;
+    }
+
+    /// Дождь метеоров вокруг цели (первый — точно под ней).
+    IEnumerator MeteorRain()
+    {
+        busy = true; Stop();
+        Rig.PlayAttack(2, 1.3f);
+        SoundBank.Play("roar", 0.6f, 1.3f);
+        FX.Lightning(Rig.HandR.position + Vector3.up * 0.5f, Rig.HandR.position + Vector3.up * 30f, Rig.GlowColor, 0.5f, false);
+        yield return new WaitForSeconds(0.6f);
+        int count = enraged ? 6 : 4;
+        for (int i = 0; i < count && !Health.IsDead; i++)
+        {
+            var tgt = target && !target.IsDead ? target : Health.Nearest(transform.position, Health.team, 30f);
+            if (!tgt) break;
+            Vector3 at = tgt.transform.position + (i == 0 ? Vector3.zero : new Vector3(Random.Range(-4f, 4f), 0f, Random.Range(-4f, 4f)));
+            Spells.Meteor(at, Health.team, dmg * 1.3f, 2.6f, Rig.GlowColor, 1.2f);
+            yield return new WaitForSeconds(0.28f);
+        }
+        yield return new WaitForSeconds(0.6f);
+        nextMeteor = Time.time + (enraged ? 7f : 10f);
+        busy = false;
+    }
+
+    /// Телепорт подальше от цели, если она подошла вплотную.
+    IEnumerator Blink(Vector3 to)
+    {
+        busy = true; Stop();
+        Vector3 away = -to.normalized;
+        Vector3 dest = transform.position + Quaternion.Euler(0f, Random.Range(-50f, 50f), 0f) * away * 9f;
+        if (DungeonDirector.Instance) dest = DungeonDirector.Instance.Constrain(dest);
+        FX.ShadowPuff(transform.position);
+        FX.Burst(Health.Center, Rig.GlowColor, 30, 6f, 0.25f, 0.5f, 0f, true, 0.5f);
+        SoundBank.Play("dash", 0.7f, 0.8f);
+        if (AgentOK && NavMesh.SamplePosition(dest, out var hit, 4f, NavMesh.AllAreas)) agent.Warp(hit.position);
+        FX.Burst(Health.Center, Rig.GlowColor, 30, 6f, 0.25f, 0.5f, 0f, true, 0.5f);
+        if (target) FaceNow(target.transform.position - transform.position);
+        yield return new WaitForSeconds(0.35f);
+        nextBlink = Time.time + (enraged ? 5f : 7f);
+        nextAttack = Time.time + 0.3f;
         busy = false;
     }
 
