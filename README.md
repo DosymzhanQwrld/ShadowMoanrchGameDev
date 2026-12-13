@@ -20,7 +20,7 @@ Final project for **Game Development Fundamentals (CSS4008), Narxoz University**
 | **Dosymzhan** | Levels + balance | `Editor/ShadowMonarchBuilder.cs` (level generation), `Core/DungeonDirector.cs`, `Resources/Units/*.asset` | [Docs/parts/LEVELS_BALANCE.md](Docs/parts/LEVELS_BALANCE.md) |
 | **Dosymzhan** | Saves + settings | `Core/SaveSystem.cs`, `Core/ShadowArmy.cs` (save), settings in `UI/MainMenu.cs` | [Docs/parts/SAVES_SETTINGS.md](Docs/parts/SAVES_SETTINGS.md) |
 | **Dosymzhan** | Ads + performance | `Core/AdService.cs`, `Core/Perf.cs`, `Core/Pool.cs`, `UI/FPSCounter.cs` | [Docs/parts/ADS_PERFORMANCE.md](Docs/parts/ADS_PERFORMANCE.md), [Docs/PERFORMANCE.md](Docs/PERFORMANCE.md) |
-| **Serzhan** | Enemies + AI | `AI/UnitAI.cs`, `Core/UnitDef.cs`, `Core/Spells.cs` | state diagram + clip of each enemy (Serzhan adds `Docs/parts/ENEMIES_AI.md`) |
+| **Serzhan** | Enemies + AI | `AI/UnitAI.cs`, `AI/EnemyFX.cs`, `Core/UnitDef.cs`, `Core/Spells.cs`, enemy animations in `Core/CharacterRig.cs`, enemy sounds in `Core/SoundBank.cs` | [Docs/parts/ENEMIES_AI.md](Docs/parts/ENEMIES_AI.md) + clip of each enemy |
 | **Rasul** | Sound + UI + languages | `Core/SoundBank.cs`, `UI/HUD.cs`, `UI/MainMenu.cs`, `UI/UIKit.cs`, `Core/Loc.cs` | the game in all three languages (Rasul adds `Docs/parts/SOUND_UI.md`) |
 
 AI-tool notes for each member are in [DECISIONS.md](DECISIONS.md).
