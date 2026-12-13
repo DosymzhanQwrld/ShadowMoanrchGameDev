@@ -36,11 +36,13 @@ Tools used by the team: Claude Code (Opus) with the Unity MCP bridge, and ChatGP
 ---
 
 ## Serzhan — Enemies + AI
-> Serzhan: write your own lines here, in your own branch, merged through a PR. Example questions to answer: what did you ask the AI for `UnitAI` states (idle / chase / attack / dead)? Did it get the attack range or the NavMesh avoidance wrong? How did you notice it in the game? What did you change?
 
-| Date | What I asked | What the AI got wrong | How I noticed | What I changed |
+| Date | What I asked | What the AI got wrong | How it was noticed | What was changed |
 |---|---|---|---|---|
-| | | | | |
+| 13.12 | Add a patrol state around the spawn point | The first version used a variable `pos` that does not exist in `UnitAI.Setup` → compile error CS0103 | Unity compile check failed | Use `transform.position` as the patrol home |
+| 13.12 | Let patrolling enemies look around | The agent used `GetInstanceID()`, which is an error in Unity 6.6 (CS0619) | Unity compile check failed | `GetHashCode()` for the phase of the head turn |
+| 13.12 | An alerted enemy should wake its group | The ally was woken but stayed on patrol: its sight was still limited to 40 m | Play-mode test log showed `g1=Chase ally=Patrol` | Alerted units see 60 m |
+| 13.12 | Add an alert mark and slam effects | The "!" was too thin and the rock spikes too bright | Screenshots from the game | Bigger mark, darker spikes (`EnemyFX`) |
 
 ---
 
