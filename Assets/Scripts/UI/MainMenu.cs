@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-/// Главное меню: 3D-фон с армией теней, новая игра, продолжить, выбор подземелья, настройки, команда.
+/// Главное меню: 3D-фон с армией теней, новая игра, продолжить, выбор подземелья, настройки.
 public class MainMenu : MonoBehaviour
 {
     [Header("3D фон")]
@@ -18,7 +18,7 @@ public class MainMenu : MonoBehaviour
 
     Camera cam;
     Transform root;
-    GameObject mainPanel, levelPanel, settingsPanel, creditsPanel;
+    GameObject mainPanel, levelPanel, settingsPanel;
     Image fade;
     bool loading;
 
@@ -84,14 +84,13 @@ public class MainMenu : MonoBehaviour
         StretchRect(mainPanel);
         int unlocked = PlayerPrefs.GetInt("SM_Unlocked", 0);
         bool hasSave = PlayerPrefs.HasKey("SM_Unlocked");
-        string[] labels = { "НОВАЯ ИГРА", "ПРОДОЛЖИТЬ", "ПОДЗЕМЕЛЬЯ", "НАСТРОЙКИ", "КОМАНДА", "ВЫХОД" };
+        string[] labels = { "НОВАЯ ИГРА", "ПРОДОЛЖИТЬ", "ПОДЗЕМЕЛЬЯ", "НАСТРОЙКИ", "ВЫХОД" };
         System.Action[] actions =
         {
             () => { ShadowArmy.ResetAll(); PlayerPrefs.SetInt("SM_Unlocked", 0); Load("Dungeon1"); },
             () => Load("Dungeon" + (unlocked + 1)),
             () => Show(levelPanel),
             () => Show(settingsPanel),
-            () => Show(creditsPanel),
             Quit
         };
         for (int i = 0; i < labels.Length; i++)
@@ -99,7 +98,7 @@ public class MainMenu : MonoBehaviour
             var b = UIKit.Button(mainPanel.transform, labels[i], L, new Vector2(340f, 70f - i * 82f), new Vector2(440f, 66f), actions[i], 28);
             if (i == 1) b.interactable = hasSave;
         }
-        UIKit.Label(root, "v1.0  •  ShadowMonarch Team", 18, new Color(1f, 1f, 1f, 0.4f), new Vector2(0f, 0f), new Vector2(170f, 30f), new Vector2(320f, 30f));
+        UIKit.Label(root, "v1.1", 18, new Color(1f, 1f, 1f, 0.4f), new Vector2(0f, 0f), new Vector2(170f, 30f), new Vector2(320f, 30f));
 
         // выбор подземелья
         levelPanel = Window("ВЫБОР ПОДЗЕМЕЛЬЯ", out var lp);
@@ -127,15 +126,6 @@ public class MainMenu : MonoBehaviour
         fsText.text = Screen.fullScreen ? "Полный экран: ВКЛ" : "Полный экран: ВЫКЛ";
         UIKit.Button(sp, "НАЗАД", C, new Vector2(0f, -200f), new Vector2(300f, 60f), () => { PlayerPrefs.Save(); Show(mainPanel); }, 26);
 
-        // команда
-        creditsPanel = Window("КОМАНДА", out var cp);
-        UIKit.Label(cp,
-            "Досымжан — лидер: игрок, движок, окружение, эффекты, звук, анимации\n\n" +
-            "Сержан — враги, боссы и искусственный интеллект\n\n" +
-            "Расул — UI/UX: главное меню и интерфейс",
-            26, Color.white, C, new Vector2(0f, 40f), new Vector2(900f, 260f));
-        UIKit.Button(cp, "НАЗАД", C, new Vector2(0f, -200f), new Vector2(300f, 60f), () => Show(mainPanel), 26);
-
         fade = UIKit.FullScreen(root, "Fade", Color.black);
         StartCoroutine(FadeIn());
     }
@@ -159,7 +149,7 @@ public class MainMenu : MonoBehaviour
 
     void Show(GameObject panel)
     {
-        foreach (var p in new[] { levelPanel, settingsPanel, creditsPanel }) p.SetActive(p == panel);
+        foreach (var p in new[] { levelPanel, settingsPanel }) p.SetActive(p == panel);
         mainPanel.SetActive(panel == mainPanel);
     }
 
