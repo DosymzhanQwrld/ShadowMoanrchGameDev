@@ -54,6 +54,7 @@ public class PlayerController : MonoBehaviour
         if (def) Rig.Build(def, false);
         Health.Damaged += OnDamaged;
         Health.Died += OnDied;
+        Health.Revived += OnRevived;
         lastSafePos = transform.position;
         Health.AnyDied += OnAnyDied;
     }
@@ -332,5 +333,19 @@ public class PlayerController : MonoBehaviour
         Rig.PlayDeath();
         SoundBank.Play("death", 1f, 0.8f);
         FX.SlowMo(0.3f, 1.5f);
+    }
+
+    void OnRevived()
+    {
+        Rig.PlayRevive();
+        attacking = false; vy = 0f;
+        nextDash = nextBurst = nextFlurry = nextFireball = 0f;
+        Vector3 p = transform.position;
+        FX.Burst(p + Vector3.up, new Color(1f, 0.85f, 0.4f), 60, 8f, 0.3f, 1f, -0.4f, true, 0.6f);
+        FX.Shockwave(p, 9f, new Color(0.5f, 0.6f, 1f));
+        FX.Flash(p + Vector3.up * 2f, new Color(0.6f, 0.7f, 1f), 10f, 12f, 0.8f);
+        // ударная волна отталкивает и ранит окружающих врагов, чтобы игрока не убили сразу
+        Health.DealArea(p, transform.forward, 7f, 360f, Team.Player, 40f, new Color(0.5f, 0.6f, 1f));
+        SoundBank.Play("summon", 1f, 0.9f);
     }
 }

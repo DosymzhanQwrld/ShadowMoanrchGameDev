@@ -344,6 +344,8 @@ public class CharacterRig : MonoBehaviour
     public void Flash() { flashT = 0.09f; }
     public void PlaySpawn() { spawnT = 0f; if (Model) Model.localPosition = Vector3.down * 2.2f * scale; }
     public void PlayDeath() { deathT = 0f; attackT = -1f; SetTrails(false); foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(); }
+    /// Отмена позы смерти (воскрешение): персонаж поднимается из земли, как при появлении.
+    public void PlayRevive() { deathT = -1f; Model.localRotation = Quaternion.identity; spawnT = 0f; foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Play(); }
     public void Kneel(float seconds) { kneelUntil = Time.time + seconds; }
 
     public void SinkAndDestroy(float delay, float sinkTime = 1.5f) => StartCoroutine(Sink(delay, sinkTime));

@@ -48,6 +48,10 @@ public class Health : MonoBehaviour
     public void Kill(Vector3 source) { invulnerableUntil = 0f; TakeDamage(Current + 1f, source); }
     public void Heal(float amount) { if (!IsDead) Current = Mathf.Min(max, Current + amount); }
 
+    public event Action Revived;
+    /// Воскрешение с полным здоровьем и неуязвимостью на invuln секунд.
+    public void Revive(float invuln = 3f) { Current = max; invulnerableUntil = Time.time + invuln; Revived?.Invoke(); }
+
     public static Health Nearest(Vector3 pos, Team notTeam, float maxDist)
     {
         Health best = null; float bd = maxDist * maxDist;
