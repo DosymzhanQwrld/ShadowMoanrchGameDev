@@ -27,6 +27,31 @@ public static class EnemyFX
         Sprite("ChargeCore", hand, Vector3.zero, Vector2.one * 0.45f * scale, Color.Lerp(c, Color.white, 0.6f), time, 0.1f).GrowTime = time;
     }
 
+    static Mesh cube;
+
+    /// Каменные шипы вырастают из земли там, куда босс ударил (Slam).
+    public static void GroundSpikes(Vector3 center, float radius, Color c)
+    {
+        if (!cube)
+        {
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube = tmp.GetComponent<MeshFilter>().sharedMesh;
+            Object.Destroy(tmp);
+        }
+        var mat = FX.Lit(new Color(0.16f, 0.13f, 0.12f), 0.1f, 0f, c * 0.35f);
+        int count = Perf.Mobile ? 9 : 14;
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 dir = Quaternion.Euler(0f, i * 360f / count + Random.Range(-10f, 10f), 0f) * Vector3.forward;
+            var go = new GameObject("GroundSpike");
+            go.transform.position = center + dir * radius * Random.Range(0.45f, 0.85f);
+            go.transform.rotation = Quaternion.LookRotation(dir) * Quaternion.Euler(28f, 45f, 0f);   // наклон наружу
+            go.AddComponent<MeshFilter>().sharedMesh = cube;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            go.AddComponent<GroundSpike>().Init(new Vector3(0.35f, Random.Range(1f, 2f), 0.35f));
+        }
+    }
+
     /// Светящийся квадрат, который всегда повёрнут к камере и исчезает через life секунд.
     static EnemySprite Sprite(string name, Transform follow, Vector3 offset, Vector2 size, Color c, float life, float growFrom = 1.8f)
     {
@@ -61,5 +86,23 @@ public class EnemySprite : MonoBehaviour
         // FX.Quad лежит в плоскости XZ, поэтому поворачиваем его на -90° по X лицом к камере
         if (cam) transform.rotation = cam.transform.rotation * Quaternion.Euler(-90f, 0f, 0f);
         transform.localScale = new Vector3(size.x * k, 1f, size.y * k);
+    }
+}
+
+/// Шип быстро вырастает, стоит и уходит обратно под землю.
+public class GroundSpike : MonoBehaviour
+{
+    const float Rise = 0.12f, Hold = 0.6f, Sink = 0.4f;
+    Vector3 size;
+    float t;
+
+    public void Init(Vector3 s) { size = s; transform.localScale = Vector3.zero; }
+
+    void Update()
+    {
+        t += Time.deltaTime;
+        if (t >= Rise + Hold + Sink) { Destroy(gameObject); return; }
+        float k = t < Rise ? t / Rise : t < Rise + Hold ? 1f : 1f - (t - Rise - Hold) / Sink;
+        transform.localScale = new Vector3(size.x, size.y * k, size.z);
     }
 }

@@ -362,6 +362,7 @@ public class UnitAI : MonoBehaviour
             FX.Shockwave(center, radius * 2.4f, Rig.GlowColor);
             FX.Burst(center + Vector3.up * 0.3f, Rig.GlowColor, 40, 10f, 0.3f, 0.8f, 1f, true, radius * 0.5f);
             FX.Flash(center + Vector3.up, Rig.GlowColor, 15f, radius * 3f, 0.5f);
+            EnemyFX.GroundSpikes(center, radius, Rig.GlowColor);
             FX.Shake(0.6f);
             SoundBank.Play("slam", 1f);
         }
