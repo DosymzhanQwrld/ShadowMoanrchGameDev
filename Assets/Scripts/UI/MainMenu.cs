@@ -106,7 +106,7 @@ public class MainMenu : MonoBehaviour
         for (int i = 0; i < 3; i++)
         {
             int idx = i;
-            var b = UIKit.Button(lp, $"{i + 1}.  {Loc.Dungeon(i)}" + (i > unlocked ? "   " + Loc.T("menu.locked") : ""), C, new Vector2(0f, 120f - i * 90f), new Vector2(680f, 72f), () => Load("Dungeon" + (idx + 1)), 28);
+            var b = UIKit.Button(lp, $"{i + 1}.  {Loc.Dungeon(i)}" + (i > unlocked ? "   " + Loc.T("menu.locked") : SaveSystem.BestTime(i) > 0f ? "   " + Loc.F("menu.best", SaveSystem.FormatTime(SaveSystem.BestTime(i))) : ""), C, new Vector2(0f, 120f - i * 90f), new Vector2(680f, 72f), () => Load("Dungeon" + (idx + 1)), 28);
             b.interactable = i <= unlocked;
         }
         UIKit.Button(lp, Loc.T("menu.back"), C, new Vector2(0f, -200f), new Vector2(300f, 60f), () => Show(mainPanel), 26);
