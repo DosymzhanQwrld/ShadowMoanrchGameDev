@@ -62,7 +62,7 @@ public class TouchControls : MonoBehaviour
 
         // джойстик (появляется там, где коснулись)
         stickBase = UIKit.Rect("StickBase", root, Vector2.zero, new Vector2(260f, 240f), new Vector2(StickRadius * 2f, StickRadius * 2f));
-        var bi = stickBase.gameObject.AddComponent<Image>(); bi.sprite = Ring(); bi.color = new Color(1f, 1f, 1f, 0.35f); bi.raycastTarget = false;
+        var bi = stickBase.gameObject.AddComponent<Image>(); bi.sprite = Ring(); bi.color = new Color(1f, 1f, 1f, 0.5f); bi.raycastTarget = false;
         stickKnob = UIKit.Rect("StickKnob", stickBase, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110f, 110f));
         var ki = stickKnob.gameObject.AddComponent<Image>(); ki.sprite = Circle(); ki.color = new Color(0.6f, 0.5f, 1f, 0.55f); ki.raycastTarget = false;
 
@@ -76,13 +76,59 @@ public class TouchControls : MonoBehaviour
         AddButton(Btn.Arise, "ARISE", BR, new Vector2(-560f, 360f), 62f, new Color(0.5f, 0.35f, 1f));
         AddButton(Btn.Pause, "II", Vector2.one, new Vector2(-70f, -150f), 44f, new Color(0.7f, 0.7f, 0.8f));
 
-        bool want = Mode == 1 || (Mode == 0 && (Touchscreen.current != null || Application.isMobilePlatform));
-        if (want && Touchscreen.current == null && Application.isEditor)
-        {
-            TouchSimulation.Enable(); // в редакторе без телефона мышь имитирует касания
-            simulated = true;
-        }
+        bool want = Wanted();
+        SyncSimulation(want);
         root.gameObject.SetActive(want);
+    }
+
+    /// Телефон подключён через Unity Remote 5 (только в редакторе).
+    public static bool RemoteConnected
+    {
+        get
+        {
+#if UNITY_EDITOR
+            return UnityEditor.EditorApplication.isRemoteConnected;
+#else
+            return false;
+#endif
+        }
+    }
+
+    /// Показывать ли кнопки: телефон, Unity Remote, реальный сенсорный экран или режим "ВКЛ".
+    static bool Wanted()
+    {
+        if (Mode == 2) return false;
+        if (Mode == 1 || Application.isMobilePlatform || RemoteConnected) return true;
+        return Touchscreen.current != null;
+    }
+
+    /// Мышь имитирует касания только в редакторе без телефона. Как только подключился Unity Remote,
+    /// имитацию выключаем — иначе виртуальный Touchscreen перехватывает Touchscreen.current и касания с iPhone теряются.
+    void SyncSimulation(bool want)
+    {
+        bool needSim = want && Application.isEditor && !RemoteConnected && Mode == 1 && !HasRealTouchscreen();
+        if (needSim && !simulated) { TouchSimulation.Enable(); simulated = true; }
+        else if (!needSim && simulated) { TouchSimulation.Disable(); simulated = false; }
+    }
+
+    static bool HasRealTouchscreen()
+    {
+        foreach (var d in InputSystem.devices)
+            if (d is Touchscreen && d.name != "Simulated Touchscreen") return true;
+        return false;
+    }
+
+    /// Ищем "настоящий" сенсорный экран (телефон / Unity Remote), а не симулированный мышью.
+    static Touchscreen ActiveTouchscreen()
+    {
+        Touchscreen sim = null;
+        foreach (var d in InputSystem.devices)
+            if (d is Touchscreen t)
+            {
+                if (t.name == "Simulated Touchscreen") sim = t;
+                else return t;
+            }
+        return sim ?? Touchscreen.current;
     }
 
     void OnDestroy()
@@ -94,7 +140,7 @@ public class TouchControls : MonoBehaviour
     void AddButton(Btn id, string text, Vector2 anchor, Vector2 pos, float r, Color c)
     {
         var rt = UIKit.Rect("Btn_" + id, root, anchor, pos, new Vector2(r * 2f, r * 2f));
-        var img = rt.gameObject.AddComponent<Image>(); img.sprite = Circle(); img.color = new Color(c.r * 0.35f, c.g * 0.35f, c.b * 0.35f, 0.55f); img.raycastTarget = false;
+        var img = rt.gameObject.AddComponent<Image>(); img.sprite = Circle(); img.color = new Color(c.r * 0.35f, c.g * 0.35f, c.b * 0.35f, 0.8f); img.raycastTarget = false;
         var ringRt = UIKit.Stretch("Ring", rt);
         var ring = ringRt.gameObject.AddComponent<Image>(); ring.sprite = Ring(); ring.color = c; ring.raycastTarget = false;
         ring.type = Image.Type.Filled; ring.fillMethod = Image.FillMethod.Radial360; ring.fillOrigin = (int)Image.Origin360.Top;
@@ -107,12 +153,13 @@ public class TouchControls : MonoBehaviour
         for (int i = 0; i < pressed.Length; i++) { pressed[i] = false; held[i] = false; }
         Move = Vector2.zero; Look = Vector2.zero;
 
-        bool want = Mode == 1 || (Mode == 0 && (Touchscreen.current != null || Application.isMobilePlatform));
+        bool want = Wanted();
+        SyncSimulation(want);
         if (root.gameObject.activeSelf != want) root.gameObject.SetActive(want);
         if (!want) return;
 
         bool blocked = FX.Paused;
-        var ts = Touchscreen.current;
+        var ts = ActiveTouchscreen();
         var seen = new HashSet<int>();
         if (ts != null && !blocked)
         {
@@ -223,7 +270,7 @@ public class TouchControls : MonoBehaviour
             bool isHeld = buttonTouches.ContainsValue(b.id);
             b.rt.localScale = Vector3.Lerp(b.rt.localScale, Vector3.one * (isHeld ? 0.88f : 1f), Time.unscaledDeltaTime * 18f);
         }
-        stickBase.GetComponent<Image>().color = new Color(1f, 1f, 1f, stickTouch >= 0 ? 0.5f : 0.22f);
+        stickBase.GetComponent<Image>().color = new Color(1f, 1f, 1f, stickTouch >= 0 ? 0.6f : 0.4f);
     }
 
     // ================= ПРОЦЕДУРНЫЕ СПРАЙТЫ =================
