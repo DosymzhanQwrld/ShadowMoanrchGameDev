@@ -131,6 +131,13 @@ public class SoundBank : MonoBehaviour
                 return Make(key, 0.5f, t => { ph += (300f + 900f * t) / SR; return Sin(ph) * Mathf.Sin(Mathf.PI * t / 0.5f) * 0.6f + Noise() * 0.25f * Mathf.Exp(-t * 6f); });
             case "roar":
                 return Make(key, 1.7f, t => { ph += (62f + 8f * Mathf.Sin(t * 30f)) / SR; lp += (Noise() - lp) * (0.08f + 0.05f * Mathf.Sin(t * 13f)); float e = Mathf.Min(1f, t * 6f) * Mathf.Exp(-t * 1.4f); return (float)Math.Tanh((Saw(ph) + lp * 3f) * 2.5f) * e; });
+            // --- голоса врагов ---
+            case "growl":
+                return Make(key, 0.55f, t => { ph += (85f - 30f * t + 7f * Mathf.Sin(t * 45f)) / SR; lp += (Noise() - lp) * 0.12f; float e = Mathf.Sin(Mathf.PI * t / 0.55f); return (float)Math.Tanh((Saw(ph) + lp * 1.6f) * 2f) * e; });
+            case "enemy_hurt":
+                return Make(key, 0.18f, t => { ph += (210f - 500f * t) / SR; lp += (Noise() - lp) * 0.35f; return (Saw(ph) * 0.6f + lp * 0.5f) * Mathf.Exp(-t * 18f); });
+            case "charge_orb":
+                return Make(key, 0.4f, t => { ph += (160f + 1400f * t) / SR; float e = t / 0.4f; return (Sin(ph) * 0.6f + Sin(ph * 1.5f) * 0.3f + Noise() * 0.12f) * e * Mathf.Min(1f, (0.4f - t) * 25f); });
             case "wave":
                 return Make(key, 1.6f, t => { ph += 73.4f / SR; ph2 += 110f / SR; lp += ((Saw(ph) + Saw(ph2) * 0.7f) - lp) * 0.06f; float e = Mathf.Min(1f, t * 3f) * Mathf.Exp(-t * 1.2f); return lp * e; });
             case "clear":

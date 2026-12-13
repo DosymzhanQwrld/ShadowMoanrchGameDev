@@ -25,6 +25,9 @@ public class UnitAI : MonoBehaviour
     Vector3 home, patrolPoint;
     float patrolWait, retreatUntil, nextRetreat;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { nextVoice = 0f; }
+
     public static UnitAI Spawn(UnitDef d, Vector3 pos, Quaternion rot, Team team, float hpMul, float dmgMul, bool shadow)
     {
         if (NavMesh.SamplePosition(pos, out var hit, 8f, NavMesh.AllAreas)) pos = hit.position;
@@ -65,6 +68,7 @@ public class UnitAI : MonoBehaviour
         agent.avoidancePriority = d.isBoss ? 10 : Random.Range(40, 70);
 
         home = patrolPoint = transform.position;
+        if (nextVoice > Time.time + 1f) nextVoice = 0f;   // Time.time мог начаться заново
         alerted = shadow || d.isBoss;
 
         Health.Damaged += OnDamaged;
@@ -189,6 +193,7 @@ public class UnitAI : MonoBehaviour
         alerted = true;
         nextThink = 0f;
         EnemyFX.Alert(transform, Health.height);
+        PlayVoice("growl", 0.5f, 0.15f);
         Rig.PlayAlert();
         if (!callAllies) return;
         foreach (var h in Health.All)
@@ -265,6 +270,7 @@ public class UnitAI : MonoBehaviour
         Rig.PlayAttack(0, 0.8f);
         SoundBank.Play("cast", 0.5f);
         EnemyFX.ChargeOrb(Rig.HandR, Rig.GlowColor, scale, 0.38f);
+        SoundBank.Play("charge_orb", 0.35f, 1f / Mathf.Sqrt(scale));
         yield return new WaitForSeconds(0.38f);
         if (!Health.IsDead && target)
         {
@@ -467,11 +473,22 @@ public class UnitAI : MonoBehaviour
     public void Kneel(float seconds) => StartCoroutine(KneelRoutine(seconds));
     IEnumerator KneelRoutine(float s) { busy = true; Stop(); Rig.Kneel(s); yield return new WaitForSeconds(s + 0.3f); busy = false; }
 
+    // ================= ЗВУК =================
+    static float nextVoice;
+
+    /// Голос врага: крупные звучат ниже; не чаще одного за gap секунд на всю толпу.
+    void PlayVoice(string key, float volume, float gap)
+    {
+        if (Time.time < nextVoice) return;
+        nextVoice = Time.time + gap;
+        SoundBank.Play(key, volume, 1.15f / Mathf.Sqrt(scale));
+    }
+
     // ================= СОБЫТИЯ =================
     void OnDamaged(float amount, Vector3 from)
     {
         Rig.Flash();
-        if (!isShadow) Alert(true);
+        if (!isShadow) { Alert(true); PlayVoice("enemy_hurt", 0.45f, 0.12f); }
         if (def.isBoss || busy) return;
         Rig.Hit();
         lockUntil = Time.time + 0.18f;
