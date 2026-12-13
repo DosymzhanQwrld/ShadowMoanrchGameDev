@@ -148,9 +148,9 @@ public class DungeonDirector : MonoBehaviour
         PlayerPrefs.SetInt("SM_Unlocked", Mathf.Max(PlayerPrefs.GetInt("SM_Unlocked", 0), dungeonIndex));
         PlayerPrefs.Save();
         SoundBank.PlayMusic(music);
-        HUD.Banner(dungeonName.ToUpper(), $"Подземелье {dungeonIndex + 1} из 3", themeColor);
-        HUD.Objective("Продвигайтесь вглубь подземелья");
-        if (ShadowArmy.Slots.Count > 0) HUD.Toast("Тени готовы к призыву: клавиши 1-3 или R");
+        HUD.Banner(Loc.Dungeon(dungeonIndex).ToUpper(), Loc.F("dng.sub", dungeonIndex + 1), themeColor);
+        HUD.Objective(Loc.T("obj.advance"));
+        if (ShadowArmy.Slots.Count > 0) HUD.Toast(Loc.T("toast.shadows"));
     }
 
     void BuildNavMesh()
@@ -204,7 +204,7 @@ public class DungeonDirector : MonoBehaviour
         float barrierAt = w.triggerDist + 26f;
         maxProgress = barrierAt - 0.6f;
         var barrier = MakeBarrier(barrierAt);
-        HUD.Banner($"ВОЛНА {i + 1}", "Уничтожьте всех врагов", new Color(1f, 0.3f, 0.25f));
+        HUD.Banner(Loc.F("wave.title", i + 1), Loc.T("wave.sub"), new Color(1f, 0.3f, 0.25f));
         SoundBank.Play("wave", 0.9f);
         SoundBank.PlayMusic("music_battle");
         yield return new WaitForSeconds(0.5f);
@@ -224,12 +224,12 @@ public class DungeonDirector : MonoBehaviour
         int n;
         while ((n = Health.CountAlive(Team.Enemy)) > 0)
         {
-            HUD.Objective($"Волна {i + 1}/{waves.Length + 1} — осталось врагов: {n}");
+            HUD.Objective(Loc.F("obj.wave", i + 1, waves.Length + 1, n));
             yield return null;
         }
 
         yield return new WaitForSeconds(0.4f);
-        HUD.Banner("ВОЛНА ЗАЧИЩЕНА", i + 1 < waves.Length ? "Двигайтесь дальше" : "Впереди логово босса...", new Color(0.6f, 0.8f, 1f));
+        HUD.Banner(Loc.T("wave.clear"), i + 1 < waves.Length ? Loc.T("wave.next") : Loc.T("wave.boss_ahead"), new Color(0.6f, 0.8f, 1f));
         SoundBank.Play("clear", 0.8f);
         var pl = PlayerController.Instance;
         if (pl) { pl.Health.Heal(pl.Health.max * 0.3f); FX.Burst(pl.transform.position + Vector3.up, new Color(0.4f, 1f, 0.6f), 25, 3f, 0.2f, 1f, -0.5f, true, 0.6f); }
@@ -238,7 +238,7 @@ public class DungeonDirector : MonoBehaviour
         SoundBank.PlayMusic(music);
         waveIndex++;
         state = State.Explore;
-        HUD.Objective(waveIndex < waves.Length ? "Продвигайтесь вглубь подземелья" : "Войдите в логово босса");
+        HUD.Objective(waveIndex < waves.Length ? Loc.T("obj.advance") : Loc.T("obj.lair"));
     }
 
     IEnumerator RunBoss()
@@ -249,8 +249,8 @@ public class DungeonDirector : MonoBehaviour
         var lockBarrier = MakeBarrier(lockAt);
         Vector3 sp = bossSpawn ? bossSpawn.position : ArenaCenter;
         PointAt(TotalLength, out var arenaDir);
-        HUD.Banner(boss.displayName.ToUpper(), "ВОЛНА 4 — БОСС ПОДЗЕМЕЛЬЯ", new Color(1f, 0.2f, 0.15f));
-        HUD.Objective("Победите босса");
+        HUD.Banner(Loc.Unit(boss).ToUpper(), Loc.T("boss.sub"), new Color(1f, 0.2f, 0.15f));
+        HUD.Objective(Loc.T("obj.boss"));
         SoundBank.PlayMusic("music_boss", 0.55f);
         FX.SpawnPortal(sp, boss.scale * 1.5f);
         FX.Lightning(sp + Vector3.up * 40f, sp, new Color(1f, 0.3f, 0.2f), 1.2f);
@@ -258,7 +258,7 @@ public class DungeonDirector : MonoBehaviour
         bossAI = UnitAI.Spawn(boss, sp, Quaternion.LookRotation(-arenaDir), Team.Enemy, 1f, 1f, false);
         SoundBank.Play("roar", 1f);
         FX.Shake(0.7f);
-        HUD.ShowBoss(bossAI.Health, boss.displayName);
+        HUD.ShowBoss(bossAI.Health, Loc.Unit(boss));
         yield return new WaitForSeconds(1f);
         ShadowArmy.OnWaveStarted(null);
 
@@ -275,8 +275,8 @@ public class DungeonDirector : MonoBehaviour
         foreach (var h in new List<Health>(Health.All))
             if (h && h.team == Team.Enemy && !h.IsDead && h != bossAI.Health) h.Kill(h.transform.position);
         yield return new WaitForSecondsRealtime(1.6f);
-        HUD.Banner("БОСС ПОВЕРЖЕН", "Подойдите к телу и нажмите [E] — ARISE", new Color(1f, 0.8f, 0.35f));
-        HUD.Objective("Извлеките тень босса: подойдите и нажмите [E]");
+        HUD.Banner(Loc.T("boss.dead"), Loc.T("boss.dead_sub"), new Color(1f, 0.8f, 0.35f));
+        HUD.Objective(Loc.T("obj.arise"));
         RemoveBarrier(lockBarrier);
         minProgress = -999f;
         state = State.BossDead;
@@ -311,18 +311,18 @@ public class DungeonDirector : MonoBehaviour
         var shadow = ShadowArmy.Summon(slot, pos, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.back));
         yield return new WaitForSeconds(1f);
         if (shadow) shadow.Kneel(2.5f);
-        HUD.Banner("ТЕНЬ ИЗВЛЕЧЕНА", $"«{boss.displayName}» теперь служит вам  •  клавиша {slot + 1}", new Color(0.55f, 0.35f, 1f));
+        HUD.Banner(Loc.T("arise.done"), Loc.F("arise.done_sub", Loc.Unit(boss), slot + 1), new Color(0.55f, 0.35f, 1f));
         yield return new WaitForSeconds(2.5f);
         p.InputLocked = false;
 
         if (dungeonIndex >= 2)
         {
-            HUD.Objective("Подземелья покорены");
+            HUD.Objective(Loc.T("obj.done"));
             yield return new WaitForSeconds(2f);
             PlayerPrefs.SetInt("SM_Unlocked", 2);
             HUD.ShowFinal(Time.time - startTime, p.Kills);
         }
-        else HUD.Objective("Войдите в портал, чтобы спуститься глубже");
+        else HUD.Objective(Loc.T("obj.portal"));
     }
 
     IEnumerator OpenGate()

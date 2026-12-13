@@ -244,7 +244,7 @@ public class UnitAI : MonoBehaviour
         Rig.PlayAttack(2, 1.2f);
         SoundBank.Play("roar", 1f, 0.8f);
         FX.Shake(0.5f);
-        HUD.Banner("ЯРОСТЬ БОССА", $"{def.displayName} призывает слуг!", new Color(1f, 0.3f, 0.2f));
+        HUD.Banner(Loc.T("boss.rage"), Loc.F("boss.rage_sub", Loc.Unit(def)), new Color(1f, 0.3f, 0.2f));
         var spawned = new List<Health>();
         for (int i = 0; i < 4; i++)
         {
@@ -282,7 +282,7 @@ public class UnitAI : MonoBehaviour
                 FX.Burst(v.Center, Rig.GlowColor, 40, 8f, 0.25f, 0.6f, 0f, true, 0.3f);
                 FX.Shake(0.3f);
                 SoundBank.Play("heavy", 0.9f);
-                HUD.Toast($"Тень «{def.displayName}» казнила врага!");
+                HUD.Toast(Loc.F("shadow.executed", Loc.Unit(def)));
             }
             yield return new WaitForSeconds(0.35f);
         }

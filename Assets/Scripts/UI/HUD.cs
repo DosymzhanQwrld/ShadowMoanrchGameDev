@@ -51,7 +51,7 @@ public class HUD : MonoBehaviour
     {
         if (!inst) return;
         inst.ended = true;
-        inst.finalStats.text = $"Время: {Mathf.FloorToInt(time / 60f)}:{Mathf.FloorToInt(time % 60f):00}    Убито врагов: {kills}    Теней в армии: {ShadowArmy.Slots.Count}";
+        inst.finalStats.text = Loc.F("final.stats", Mathf.FloorToInt(time / 60f), Mathf.FloorToInt(time % 60f), kills, ShadowArmy.Slots.Count);
         inst.finalPanel.SetActive(true);
         SoundBank.Play("victory", 1f, 0.8f);
     }
@@ -85,15 +85,15 @@ public class HUD : MonoBehaviour
 
         // игрок
         UIKit.Panel(root, "PlayerPanel", BL, new Vector2(300f, 105f), new Vector2(540f, 160f), UIKit.PanelColor, true);
-        UIKit.Label(root, "МОНАРХ ТЕНЕЙ", 26, UIKit.Purple, BL, new Vector2(300f, 160f), new Vector2(500f, 30f), TextAnchor.MiddleLeft, true);
+        UIKit.Label(root, Loc.T("hud.monarch"), 26, UIKit.Purple, BL, new Vector2(300f, 160f), new Vector2(500f, 30f), TextAnchor.MiddleLeft, true);
         hpFill = UIKit.Bar(root, BL, new Vector2(300f, 120f), new Vector2(500f, 28f), new Color(0.2f, 0.75f, 0.35f), out hpTrail);
         hpText = UIKit.Label(root, "", 20, Color.white, BL, new Vector2(300f, 120f), new Vector2(500f, 28f));
         qFill = UIKit.Bar(root, BL, new Vector2(132f, 62f), new Vector2(155f, 16f), UIKit.Purple, out _);
-        qText = UIKit.Label(root, "[Q] Взрыв", 18, Color.white, BL, new Vector2(132f, 84f), new Vector2(155f, 24f));
+        qText = UIKit.Label(root, Loc.T("hud.burst"), 18, Color.white, BL, new Vector2(132f, 84f), new Vector2(155f, 24f));
         flurryFill = UIKit.Bar(root, BL, new Vector2(300f, 62f), new Vector2(155f, 16f), new Color(0.85f, 0.4f, 1f), out _);
-        flurryText = UIKit.Label(root, "[I] Шквал", 18, Color.white, BL, new Vector2(300f, 84f), new Vector2(155f, 24f));
+        flurryText = UIKit.Label(root, Loc.T("hud.flurry"), 18, Color.white, BL, new Vector2(300f, 84f), new Vector2(155f, 24f));
         dashFill = UIKit.Bar(root, BL, new Vector2(468f, 62f), new Vector2(155f, 16f), new Color(0.4f, 0.7f, 1f), out _);
-        dashText = UIKit.Label(root, "[ПРОБЕЛ] Рывок", 18, Color.white, BL, new Vector2(468f, 84f), new Vector2(155f, 24f));
+        dashText = UIKit.Label(root, Loc.T("hud.dash"), 18, Color.white, BL, new Vector2(468f, 84f), new Vector2(155f, 24f));
 
         // тени
         for (int i = 0; i < slots.Length; i++)
@@ -116,7 +116,7 @@ public class HUD : MonoBehaviour
         var ab = ariseRoot.AddComponent<Button>();
         ab.onClick.AddListener(() => { if (DungeonDirector.Instance) DungeonDirector.Instance.TryArise(); });
         UIKit.Label(ariseRoot.transform, "ARISE", 54, Color.white, C, new Vector2(0f, 8f), new Vector2(380f, 60f), TextAnchor.MiddleCenter, true);
-        UIKit.Label(ariseRoot.transform, "нажмите [E]", 18, new Color(0.8f, 0.75f, 1f), C, new Vector2(0f, -32f), new Vector2(380f, 24f));
+        UIKit.Label(ariseRoot.transform, Loc.T("hud.arise_hint"), 18, new Color(0.8f, 0.75f, 1f), C, new Vector2(0f, -32f), new Vector2(380f, 24f));
         ariseRoot.SetActive(false);
 
         // баннер
@@ -128,7 +128,7 @@ public class HUD : MonoBehaviour
 
         // подсказки
         UIKit.Label(root,
-            "WASD — движение   Shift — бег   Пробел — рывок\nЛКМ — атака (комбо x3)   I — шквал   Q/ПКМ — взрыв тени\nE — ARISE   1-3 — призыв тени   R — все тени\nEsc — пауза",
+            Loc.T("hud.help"),
             16, new Color(1f, 1f, 1f, 0.55f), BR, new Vector2(-250f, 70f), new Vector2(460f, 100f), TextAnchor.LowerRight);
 
         // урон
@@ -139,15 +139,15 @@ public class HUD : MonoBehaviour
             nums.Add(new DmgNum { text = t });
         }
 
-        pausePanel = BuildMenu(root, "ПАУЗА", new Color(0.8f, 0.7f, 1f), out _,
-            ("Продолжить", () => SetPaused(false)),
-            ("Начать заново", () => FadeAndLoad(SceneManager.GetActiveScene().name)),
-            ("Главное меню", () => FadeAndLoad("MainMenu")));
-        defeatPanel = BuildMenu(root, "ВЫ ПАЛИ", new Color(1f, 0.25f, 0.2f), out _,
-            ("Попробовать снова", () => FadeAndLoad(SceneManager.GetActiveScene().name)),
-            ("Главное меню", () => FadeAndLoad("MainMenu")));
-        finalPanel = BuildMenu(root, "МОНАРХ ТЕНЕЙ ПРОБУДИЛСЯ", UIKit.Gold, out finalStats,
-            ("Главное меню", () => FadeAndLoad("MainMenu")));
+        pausePanel = BuildMenu(root, Loc.T("pause.title"), new Color(0.8f, 0.7f, 1f), out _,
+            (Loc.T("pause.resume"), () => SetPaused(false)),
+            (Loc.T("pause.restart"), () => FadeAndLoad(SceneManager.GetActiveScene().name)),
+            (Loc.T("pause.menu"), () => FadeAndLoad("MainMenu")));
+        defeatPanel = BuildMenu(root, Loc.T("defeat.title"), new Color(1f, 0.25f, 0.2f), out _,
+            (Loc.T("defeat.retry"), () => FadeAndLoad(SceneManager.GetActiveScene().name)),
+            (Loc.T("pause.menu"), () => FadeAndLoad("MainMenu")));
+        finalPanel = BuildMenu(root, Loc.T("final.title"), UIKit.Gold, out finalStats,
+            (Loc.T("pause.menu"), () => FadeAndLoad("MainMenu")));
 
         fade = UIKit.FullScreen(root, "Fade", Color.black);
         StartCoroutine(FadeIn());
@@ -224,14 +224,14 @@ public class HUD : MonoBehaviour
             if (slots[i].root.activeSelf != has) slots[i].root.SetActive(has);
             if (!has) continue;
             var s = army[i];
-            slots[i].name.text = s.def.displayName;
+            slots[i].name.text = Loc.Unit(s.def);
             if (s.IsActive)
             {
-                slots[i].status.text = "В бою";
+                slots[i].status.text = Loc.T("hud.slot_fight");
                 UIKit.SetFill(slots[i].fill, s.active.Health.Percent);
             }
-            else if (s.Ready) { slots[i].status.text = "Готова [" + (i + 1) + "]"; UIKit.SetFill(slots[i].fill, 1f); }
-            else { slots[i].status.text = $"Перезарядка {s.CooldownLeft:0.0}"; UIKit.SetFill(slots[i].fill, 1f - s.CooldownLeft / ShadowArmy.Cooldown); }
+            else if (s.Ready) { slots[i].status.text = Loc.F("hud.slot_ready", i + 1); UIKit.SetFill(slots[i].fill, 1f); }
+            else { slots[i].status.text = Loc.F("hud.slot_cd", s.CooldownLeft); UIKit.SetFill(slots[i].fill, 1f - s.CooldownLeft / ShadowArmy.Cooldown); }
         }
 
         if (ariseRoot.activeSelf)

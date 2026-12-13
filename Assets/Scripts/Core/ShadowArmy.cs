@@ -70,7 +70,7 @@ public static class ShadowArmy
         var s = slots[index];
         if (!s.Ready)
         {
-            if (!s.IsActive && at == null) HUD.Toast($"{s.def.displayName}: перезарядка {s.CooldownLeft:0} c");
+            if (!s.IsActive && at == null) HUD.Toast(Loc.F("shadow.cd", Loc.Unit(s.def), s.CooldownLeft));
             return null;
         }
         Vector3 pos = at ?? p.transform.position - p.transform.forward * 2.5f + p.transform.right * (index - 1) * 2f;
@@ -92,7 +92,7 @@ public static class ShadowArmy
             {
                 s.active = null;
                 s.readyAt = Time.time + Cooldown;
-                HUD.Toast($"Тень «{s.def.displayName}» пала. Призыв через {Cooldown:0} c");
+                HUD.Toast(Loc.F("shadow.fell", Loc.Unit(s.def), Cooldown));
             }
     }
 
