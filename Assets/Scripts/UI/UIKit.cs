@@ -15,6 +15,43 @@ public static class UIKit
     static Font font;
     public static Font Font => font ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
 
+    // ================= СКРУГЛЁННЫЕ СПРАЙТЫ =================
+    static Sprite roundFill, roundRing;
+
+    /// Белый скруглённый квадрат (или только его контур), генерируется в коде и режется на 9 частей.
+    static Sprite Rounded(bool ring)
+    {
+        var cached = ring ? roundRing : roundFill;
+        if (cached) return cached;
+        const int n = 64; const float r = 18f, line = 2.2f;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = ring ? "ui_ring" : "ui_round" };
+        var px = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                // расстояние до края скруглённого прямоугольника (внутри положительное)
+                float dx = Mathf.Max(r - (x + 0.5f), (x + 0.5f) - (n - r), 0f);
+                float dy = Mathf.Max(r - (y + 0.5f), (y + 0.5f) - (n - r), 0f);
+                float edge = dx > 0f || dy > 0f ? r - Mathf.Sqrt(dx * dx + dy * dy)
+                                                : Mathf.Min(x + 0.5f, n - x - 0.5f, y + 0.5f, n - y - 0.5f);
+                float a = Mathf.Clamp01(edge + 0.5f);
+                if (ring) a *= Mathf.Clamp01(line - edge + 0.5f);
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+        tex.SetPixels32(px); tex.Apply();
+        var s = Sprite.Create(tex, new UnityEngine.Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(24, 24, 24, 24));
+        if (ring) roundRing = s; else roundFill = s;
+        return s;
+    }
+
+    /// Делает углы картинки круглыми. sharpness больше — радиус меньше.
+    public static void Round(Image img, float sharpness = 1f)
+    {
+        img.sprite = Rounded(false);
+        img.type = Image.Type.Sliced;
+        img.pixelsPerUnitMultiplier = sharpness;
+    }
+
     public static Canvas MakeCanvas(string name, int order)
     {
         var go = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -62,25 +99,23 @@ public static class UIKit
         var img = Rect(name, parent, anchor, pos, size).gameObject.AddComponent<Image>();
         img.color = c;
         img.raycastTarget = false;
-        if (outline) Border(img.rectTransform, new Color(Purple.r, Purple.g, Purple.b, 0.7f), 2f);
+        if (outline)
+        {
+            Round(img);
+            Border(img.rectTransform, new Color(Purple.r, Purple.g, Purple.b, 0.7f), 2f);
+        }
         return img;
     }
 
-    // Тонкая рамка из 4 полосок (компонент Outline на залитой картинке перекрашивает её целиком)
+    // Скруглённая рамка поверх картинки (толщина — часть спрайта, w меньше 2 делает её тоньше)
     public static void Border(RectTransform rt, Color c, float w)
     {
-        void Edge(string n, Vector2 min, Vector2 max, Vector2 size)
-        {
-            var e = new GameObject(n, typeof(RectTransform)).AddComponent<Image>();
-            var r = e.rectTransform; r.SetParent(rt, false);
-            r.anchorMin = min; r.anchorMax = max; r.pivot = new Vector2(0.5f, 0.5f);
-            r.anchoredPosition = Vector2.zero; r.sizeDelta = size;
-            e.color = c; e.raycastTarget = false;
-        }
-        Edge("BorderT", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, w));
-        Edge("BorderB", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, w));
-        Edge("BorderL", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(w, 0f));
-        Edge("BorderR", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(w, 0f));
+        var e = Stretch("Border", rt).gameObject.AddComponent<Image>();
+        e.sprite = Rounded(true);
+        e.type = Image.Type.Sliced;
+        e.pixelsPerUnitMultiplier = 2f / Mathf.Max(1f, w);
+        e.color = c;
+        e.raycastTarget = false;
     }
 
     public static Image FullScreen(Transform parent, string name, Color c)
@@ -128,6 +163,12 @@ public static class UIKit
         cb.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
         cb.fadeDuration = 0.08f;
         b.colors = cb;
+        // блик сверху и золотая черта снизу
+        var shine = Panel(img.transform, "Shine", new Vector2(0.5f, 0.5f), new Vector2(0f, size.y * 0.22f), new Vector2(size.x - 12f, size.y * 0.42f), new Color(0.75f, 0.6f, 1f, 0.09f));
+        Round(shine, 1.5f);
+        var line = Panel(img.transform, "Accent", new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(size.x * 0.4f, 3f), new Color(Gold.r, Gold.g, Gold.b, 0.85f));
+        Round(line, 8f);
+        img.gameObject.AddComponent<UIButtonFeel>();
         Label(img.transform, text, fontSize, Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, size);
         b.onClick.AddListener(() => { SoundBank.Play("click", 0.6f); onClick?.Invoke(); });
         return b;
@@ -138,14 +179,18 @@ public static class UIKit
         var root = Rect("Slider", parent, anchor, pos, new Vector2(width, 22f));
         var bg = Stretch("Background", root).gameObject.AddComponent<Image>();
         bg.color = new Color(0.1f, 0.08f, 0.18f, 1f);
+        Round(bg, 3f);
         var fillArea = Stretch("FillArea", root);
         var fill = Stretch("Fill", fillArea);
-        fill.gameObject.AddComponent<Image>().color = Purple;
+        var sliderFill = fill.gameObject.AddComponent<Image>();
+        sliderFill.color = Purple;
+        Round(sliderFill, 3f);
         var handleArea = Stretch("HandleArea", root);
         var handle = Rect("Handle", handleArea, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(22f, 0f));
-        handle.sizeDelta = new Vector2(22f, 14f);
+        handle.sizeDelta = new Vector2(30f, 12f);
         var hImg = handle.gameObject.AddComponent<Image>();
         hImg.color = Color.white;
+        Round(hImg, 1.2f);
         var s = root.gameObject.AddComponent<Slider>();
         s.fillRect = fill;
         s.handleRect = handle;
@@ -165,6 +210,7 @@ public static class UIKit
         var ti = trail.gameObject.AddComponent<Image>(); ti.color = new Color(1f, 0.95f, 0.85f, 0.7f); ti.raycastTarget = false;
         var f = Stretch("Fill", bg.transform);
         var fi = f.gameObject.AddComponent<Image>(); fi.color = fill; fi.raycastTarget = false;
+        Round(fi, 3f);
         var hl = Stretch("Highlight", f);
         hl.anchorMin = new Vector2(0f, 0.55f);
         var hi = hl.gameObject.AddComponent<Image>(); hi.color = new Color(1f, 1f, 1f, 0.12f); hi.raycastTarget = false;
