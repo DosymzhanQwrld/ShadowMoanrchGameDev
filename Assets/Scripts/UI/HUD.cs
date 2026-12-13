@@ -49,6 +49,7 @@ public class HUD : MonoBehaviour
         if (h) inst.bossName.text = name.ToUpper();
     }
     public static void ShowArise(bool on) { if (inst && inst.ariseRoot.activeSelf != on) inst.ariseRoot.SetActive(on); }
+    public static bool AriseVisible => inst && inst.ariseRoot.activeSelf;
     public static void ShowFinal(float time, int kills)
     {
         if (!inst) return;
@@ -71,6 +72,7 @@ public class HUD : MonoBehaviour
         canvas = UIKit.MakeCanvas("HUD Canvas", 10);
         canvas.transform.SetParent(transform, false);
         var root = canvas.transform;
+        TouchControls.Create(transform);
         Vector2 TL = new(0f, 1f), TC = new(0.5f, 1f), BL = new(0f, 0f), BC = new(0.5f, 0f), BR = new(1f, 0f), C = new(0.5f, 0.5f), R = new(1f, 0.5f);
 
         vignette = UIKit.FullScreen(root, "HurtVignette", new Color(0.6f, 0f, 0f, 0f));
@@ -191,11 +193,14 @@ public class HUD : MonoBehaviour
     void Update()
     {
         var kb = Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame && !ended && !defeatPanel.activeSelf) SetPaused(!paused);
+        bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Pause);
+        if (pausePressed && !ended && !defeatPanel.activeSelf) SetPaused(!paused);
 
         bool menu = paused || ended || defeatPanel.activeSelf;
-        Cursor.lockState = menu ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = menu;
+        // в сенсорном режиме курсор не захватываем (мышь в редакторе имитирует касания)
+        bool free = menu || TouchControls.Active;
+        Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = free;
 
         float dt = Time.unscaledDeltaTime;
         var p = PlayerController.Instance;

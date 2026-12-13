@@ -32,6 +32,13 @@ public class ThirdPersonCamera : MonoBehaviour
             Yaw += d.x * sensitivity;
             pitch = Mathf.Clamp(pitch - d.y * sensitivity, minPitch, maxPitch);
         }
+        if (TouchControls.Active && !FX.Paused)
+        {
+            // свайп по правой половине экрана; нормируем на высоту экрана
+            Vector2 t = TouchControls.Look * (1080f / Mathf.Max(1, Screen.height));
+            Yaw += t.x * sensitivity * 1.6f;
+            pitch = Mathf.Clamp(pitch - t.y * sensitivity * 1.2f, minPitch, maxPitch);
+        }
         var pad = Gamepad.current;
         if (pad != null && !FX.Paused)
         {

@@ -81,6 +81,7 @@ public class PlayerController : MonoBehaviour
             if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) mv.x -= 1f;
         }
         if (canInput && pad != null) mv += pad.leftStick.ReadValue();
+        if (canInput) mv += TouchControls.Move;
 
         float yaw = ThirdPersonCamera.Instance ? ThirdPersonCamera.Instance.Yaw : 0f;
         Quaternion camYaw = Quaternion.Euler(0f, yaw, 0f);
@@ -94,16 +95,17 @@ public class PlayerController : MonoBehaviour
 
         if (canInput)
         {
-            bool dash = (kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
-            bool attack = (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState == CursorLockMode.Locked) || (pad != null && pad.buttonWest.wasPressedThisFrame);
-            bool burst = (kb != null && kb.qKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame && Cursor.lockState == CursorLockMode.Locked) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
+            bool dash = (kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Dash);
+            bool attack = (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState == CursorLockMode.Locked) || (pad != null && pad.buttonWest.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Attack);
+            bool burst = (kb != null && kb.qKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame && Cursor.lockState == CursorLockMode.Locked) || (pad != null && pad.buttonNorth.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Burst);
             if (dash && Time.time >= nextDash) StartDash(wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward);
-            bool flurry = (kb != null && kb.iKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame);
+            bool flurry = (kb != null && kb.iKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Flurry);
             if (attack) TryAttack();
             if (burst) TryBurst();
             if (flurry) TryFlurry();
-            bool fire = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame);
+            bool fire = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Fireball);
             if (fire) TryFireball();
+            if (TouchControls.Pressed(TouchControls.Btn.Summon)) ShadowArmy.SummonAll();
             if (kb != null)
             {
                 if (kb.digit1Key.wasPressedThisFrame) ShadowArmy.Summon(0);
@@ -111,7 +113,7 @@ public class PlayerController : MonoBehaviour
                 if (kb.digit3Key.wasPressedThisFrame) ShadowArmy.Summon(2);
                 if (kb.rKey.wasPressedThisFrame) ShadowArmy.SummonAll();
             }
-            if (((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame)) && DungeonDirector.Instance)
+            if (((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame) || TouchControls.Pressed(TouchControls.Btn.Arise)) && DungeonDirector.Instance)
                 DungeonDirector.Instance.TryArise();
         }
 
