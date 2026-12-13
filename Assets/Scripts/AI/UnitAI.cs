@@ -90,7 +90,7 @@ public class UnitAI : MonoBehaviour
         {
             nextThink = Time.time + 0.25f;
             // встревоженный враг больше не теряет игрока из виду
-            float sight = isShadow ? 20f : alerted ? Mathf.Max(def.aggroRange, 40f) : def.aggroRange;
+            float sight = isShadow ? 20f : alerted ? Mathf.Max(def.aggroRange, 60f) : def.aggroRange;
             target = Health.Nearest(transform.position, Health.team, sight);
             if (target && !alerted) Alert(true);
         }
