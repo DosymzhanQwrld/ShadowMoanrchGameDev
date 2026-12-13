@@ -18,7 +18,7 @@ public class CharacterRig : MonoBehaviour
     MaterialPropertyBlock mpb;
     float scale = 1f;
     float phase, attackT = -1f, attackDur = 0.5f, hitT = 1f, alertT = 1f, flashT = -1f, deathT = -1f, spawnT = 1f, kneelW, kneelUntil;
-    int variant;
+    int variant, deathStyle;
     bool dual, orcLook;
     public Color GlowColor { get; private set; }
     public bool IsAttacking => attackT >= 0f;
@@ -345,7 +345,8 @@ public class CharacterRig : MonoBehaviour
     public void Hit() { hitT = 0f; Flash(); }
     public void Flash() { flashT = 0.09f; }
     public void PlaySpawn() { spawnT = 0f; if (Model) Model.localPosition = Vector3.down * 2.2f * scale; }
-    public void PlayDeath() { deathT = 0f; attackT = -1f; SetTrails(false); foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(); }
+    /// style: 0 — падает на спину, 1 — лицом вперёд, 2 — на бок.
+    public void PlayDeath(int style = 0) { deathStyle = style; deathT = 0f; attackT = -1f; SetTrails(false); foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(); }
     /// Отмена позы смерти (воскрешение): персонаж поднимается из земли, как при появлении.
     public void PlayRevive() { deathT = -1f; Model.localRotation = Quaternion.identity; spawnT = 0f; foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Play(); }
     /// Поза «заметил врага»: корпус назад, руки в стороны.
@@ -394,9 +395,12 @@ public class CharacterRig : MonoBehaviour
         {
             deathT += dt;
             float k = EaseIn(Mathf.Clamp01(deathT / 0.75f));
-            Model.localRotation = Quaternion.Euler(-82f * k, 0f, 0f);
-            armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(-150f, 0f, -30f), dt * 5f);
-            armR.localRotation = Quaternion.Slerp(armR.localRotation, Quaternion.Euler(-150f, 0f, 30f), dt * 5f);
+            Model.localRotation = deathStyle == 1 ? Quaternion.Euler(84f * k, 0f, 0f)
+                                : deathStyle == 2 ? Quaternion.Euler(-12f * k, 0f, 86f * k)
+                                : Quaternion.Euler(-82f * k, 0f, 0f);
+            float armX = deathStyle == 1 ? -60f : -150f;   // падая вперёд, руки выставлены перед собой
+            armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(armX, 0f, -30f), dt * 5f);
+            armR.localRotation = Quaternion.Slerp(armR.localRotation, Quaternion.Euler(armX, 0f, 30f), dt * 5f);
             legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(-15f, 0f, -8f), dt * 5f);
             legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(-5f, 0f, 8f), dt * 5f);
             return;

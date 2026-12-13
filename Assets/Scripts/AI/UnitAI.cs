@@ -483,7 +483,7 @@ public class UnitAI : MonoBehaviour
         busy = true;
         if (agent) agent.enabled = false;
         if (col) col.enabled = false;
-        Rig.PlayDeath();
+        Rig.PlayDeath(def.isBoss ? 0 : Random.Range(0, 3));
         FX.Death(Health.Center, Rig.GlowColor, scale);
         SoundBank.Play("death", 0.7f, 1.2f / Mathf.Sqrt(scale));
         if (isShadow) ShadowArmy.OnShadowDied(this);
