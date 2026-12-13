@@ -138,7 +138,21 @@ public class MainMenu : MonoBehaviour
     }
 
     /// Дополнительные переключатели (сенсорное управление, FPS) — y от -100 до -170.
-    void BuildExtraSettings(Transform sp, Vector2 C) { }
+    /// Сенсорное управление (АВТО/ВКЛ/ВЫКЛ) и показ FPS.
+    void BuildExtraSettings(Transform sp, Vector2 C)
+    {
+        string[] modes = { Loc.T("set.auto"), Loc.T("set.on"), Loc.T("set.off") };
+        UIKit.Label(sp, Loc.T("set.touch"), 24, new Color(0.85f, 0.8f, 1f), C, new Vector2(-260f, -105f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
+        for (int i = 0; i < modes.Length; i++)
+        {
+            int mode = i;
+            var b = UIKit.Button(sp, modes[i], C, new Vector2(20f + i * 165f, -105f), new Vector2(155f, 52f), () => { TouchControls.Mode = mode; BuildUI(true); }, 22);
+            if (TouchControls.Mode == mode) b.GetComponent<Image>().color = new Color(0.35f, 0.2f, 0.75f, 0.95f);
+        }
+        UIKit.Label(sp, Loc.T("set.fps"), 24, new Color(0.85f, 0.8f, 1f), C, new Vector2(-260f, -168f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
+        var fb = UIKit.Button(sp, FPSCounter.Enabled ? Loc.T("set.on") : Loc.T("set.off"), C, new Vector2(20f, -168f), new Vector2(155f, 52f), () => { FPSCounter.Enabled = !FPSCounter.Enabled; BuildUI(true); }, 22);
+        if (FPSCounter.Enabled) fb.GetComponent<Image>().color = new Color(0.35f, 0.2f, 0.75f, 0.95f);
+    }
 
     static void StretchRect(GameObject go)
     {
