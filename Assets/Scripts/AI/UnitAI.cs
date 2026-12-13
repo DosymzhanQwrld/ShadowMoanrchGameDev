@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// Состояния ИИ: стоит, преследует, атакует, мёртв.
-public enum UnitState { Idle, Chase, Attack, Dead }
+/// Состояния ИИ: стоит, патрулирует, преследует, атакует, мёртв.
+public enum UnitState { Idle, Patrol, Chase, Attack, Dead }
 
 /// ИИ для врагов, боссов и теней (команда определяет, кого атаковать).
 /// Сержан: поведение настраивается через UnitDef (Resources/Units), спец-атаки боссов — ниже.
@@ -21,7 +21,9 @@ public class UnitAI : MonoBehaviour
     CapsuleCollider col;
     Health target;
     float dmg, scale, nextAttack, nextThink, nextPath, nextSlam, nextCharge, nextVolley, nextMeteor, nextBlink, lockUntil, speedMul = 1f;
-    bool busy, summonedMinions, enraged;
+    bool busy, summonedMinions, enraged, alerted;
+    Vector3 home, patrolPoint;
+    float patrolWait;
 
     public static UnitAI Spawn(UnitDef d, Vector3 pos, Quaternion rot, Team team, float hpMul, float dmgMul, bool shadow)
     {
@@ -62,6 +64,9 @@ public class UnitAI : MonoBehaviour
         agent.stoppingDistance = Mathf.Max(0.5f, d.attackRange * 0.7f);
         agent.avoidancePriority = d.isBoss ? 10 : Random.Range(40, 70);
 
+        home = patrolPoint = pos;
+        alerted = shadow || d.isBoss;
+
         Health.Damaged += OnDamaged;
         Health.Died += OnDied;
         lockUntil = Time.time + 1f;
@@ -84,7 +89,10 @@ public class UnitAI : MonoBehaviour
         if (Time.time >= nextThink)
         {
             nextThink = Time.time + 0.25f;
-            target = Health.Nearest(transform.position, Health.team, isShadow ? 20f : def.aggroRange);
+            // встревоженный враг больше не теряет игрока из виду
+            float sight = isShadow ? 20f : alerted ? Mathf.Max(def.aggroRange, 40f) : def.aggroRange;
+            target = Health.Nearest(transform.position, Health.team, sight);
+            if (target) alerted = true;
         }
 
         Vector3 to = Vector3.zero;
@@ -103,6 +111,9 @@ public class UnitAI : MonoBehaviour
             case UnitState.Idle:
                 if (isShadow) FollowLeader(); else Stop();
                 break;
+            case UnitState.Patrol:
+                Patrol();
+                break;
             case UnitState.Chase:
                 Chase(target.transform.position);
                 break;
@@ -118,7 +129,7 @@ public class UnitAI : MonoBehaviour
 
     UnitState DecideState(float dist)
     {
-        if (!target) return UnitState.Idle;
+        if (!target) return !isShadow && def.patrolRadius > 0f ? UnitState.Patrol : UnitState.Idle;
         return dist > AttackDistance ? UnitState.Chase : UnitState.Attack;
     }
 
@@ -132,6 +143,27 @@ public class UnitAI : MonoBehaviour
         if (def.canMeteor && dist < 26f && Time.time >= nextMeteor) { StartCoroutine(MeteorRain()); return true; }
         if (def.canVolley && dist < 20f && Time.time >= nextVolley) { StartCoroutine(Volley(to)); return true; }
         return false;
+    }
+
+    /// Ходит между случайными точками вокруг места появления, в каждой делает паузу.
+    void Patrol()
+    {
+        if (!AgentOK) return;
+        Vector3 to = patrolPoint - transform.position; to.y = 0f;
+        if (to.magnitude > 0.8f && Time.time < patrolWait)
+        {
+            agent.isStopped = false;
+            agent.stoppingDistance = 0.2f;
+            agent.speed = def.moveSpeed * def.patrolSpeed;
+            agent.SetDestination(patrolPoint);
+            return;
+        }
+        Stop();
+        if (Time.time < patrolWait) patrolWait = Time.time;          // дошёл — начинаем паузу
+        if (Time.time < patrolWait + def.patrolPause) return;
+        Vector2 r = Random.insideUnitCircle * def.patrolRadius;
+        if (NavMesh.SamplePosition(home + new Vector3(r.x, 0f, r.y), out var hit, 2f, NavMesh.AllAreas)) patrolPoint = hit.position;
+        patrolWait = Time.time + 6f;                                  // не застревать дольше 6 с
     }
 
     void FollowLeader()
@@ -153,6 +185,7 @@ public class UnitAI : MonoBehaviour
     {
         if (!AgentOK) return;
         agent.isStopped = false;
+        agent.stoppingDistance = Mathf.Max(0.5f, def.attackRange * 0.7f);
         agent.speed = def.moveSpeed * speedMul * (isShadow ? 1.25f : 1f);
         if (Time.time >= nextPath) { nextPath = Time.time + 0.2f; agent.SetDestination(pos); }
     }
