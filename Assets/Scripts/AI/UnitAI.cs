@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
+/// Состояния ИИ: стоит, преследует, атакует, мёртв.
+public enum UnitState { Idle, Chase, Attack, Dead }
+
 /// ИИ для врагов, боссов и теней (команда определяет, кого атаковать).
 /// Сержан: поведение настраивается через UnitDef (Resources/Units), спец-атаки боссов — ниже.
 [RequireComponent(typeof(Health), typeof(CharacterRig))]
@@ -12,6 +15,7 @@ public class UnitAI : MonoBehaviour
     public bool isShadow;
     public Health Health { get; private set; }
     public CharacterRig Rig { get; private set; }
+    public UnitState State { get; private set; }
 
     NavMeshAgent agent;
     CapsuleCollider col;
@@ -83,34 +87,51 @@ public class UnitAI : MonoBehaviour
             target = Health.Nearest(transform.position, Health.team, isShadow ? 20f : def.aggroRange);
         }
 
-        if (!target)
+        Vector3 to = Vector3.zero;
+        float dist = float.MaxValue;
+        if (target)
         {
-            if (isShadow) FollowLeader(); else Stop();
-            return;
+            to = target.transform.position - transform.position; to.y = 0f;
+            dist = to.magnitude - target.radius;
         }
 
-        Vector3 to = target.transform.position - transform.position; to.y = 0f;
-        float dist = to.magnitude - target.radius;
+        State = DecideState(dist);
+        if (target && def.isBoss && TryBossSkill(to, dist)) { State = UnitState.Attack; return; }
 
-        if (def.isBoss)
+        switch (State)
         {
-            if (!summonedMinions && def.canSummon && def.minion && !isShadow && Health.Percent < 0.5f) { StartCoroutine(SummonMinions()); return; }
-            if (def.canSlam && dist < 6f && Time.time >= nextSlam) { StartCoroutine(Slam()); return; }
-            if (def.canCharge && dist > 7f && dist < 22f && Time.time >= nextCharge) { StartCoroutine(Charge(to.normalized)); return; }
-            if (def.canBlink && dist < 4f && Time.time >= nextBlink) { StartCoroutine(Blink(to)); return; }
-            if (def.canMeteor && dist < 26f && Time.time >= nextMeteor) { StartCoroutine(MeteorRain()); return; }
-            if (def.canVolley && dist < 20f && Time.time >= nextVolley) { StartCoroutine(Volley(to)); return; }
+            case UnitState.Idle:
+                if (isShadow) FollowLeader(); else Stop();
+                break;
+            case UnitState.Chase:
+                Chase(target.transform.position);
+                break;
+            case UnitState.Attack:
+                Stop(); Face(to);
+                if (Time.time >= nextAttack) StartCoroutine(def.style == AttackStyle.Ranged ? Cast() : Melee());
+                break;
         }
+    }
 
-        if (def.style == AttackStyle.Ranged)
-        {
-            if (dist < 12f) { Stop(); Face(to); if (Time.time >= nextAttack) StartCoroutine(Cast()); }
-            else Chase(target.transform.position);
-            return;
-        }
+    /// Дистанция, с которой юнит может атаковать: стрелки — 12 м, ближний бой — attackRange из ассета.
+    float AttackDistance => def.style == AttackStyle.Ranged ? 12f : def.attackRange;
 
-        if (dist > def.attackRange) Chase(target.transform.position);
-        else { Stop(); Face(to); if (Time.time >= nextAttack) StartCoroutine(Melee()); }
+    UnitState DecideState(float dist)
+    {
+        if (!target) return UnitState.Idle;
+        return dist > AttackDistance ? UnitState.Chase : UnitState.Attack;
+    }
+
+    /// Спец-атаки боссов по приоритету. true — навык запущен.
+    bool TryBossSkill(Vector3 to, float dist)
+    {
+        if (!summonedMinions && def.canSummon && def.minion && !isShadow && Health.Percent < 0.5f) { StartCoroutine(SummonMinions()); return true; }
+        if (def.canSlam && dist < 6f && Time.time >= nextSlam) { StartCoroutine(Slam()); return true; }
+        if (def.canCharge && dist > 7f && dist < 22f && Time.time >= nextCharge) { StartCoroutine(Charge(to.normalized)); return true; }
+        if (def.canBlink && dist < 4f && Time.time >= nextBlink) { StartCoroutine(Blink(to)); return true; }
+        if (def.canMeteor && dist < 26f && Time.time >= nextMeteor) { StartCoroutine(MeteorRain()); return true; }
+        if (def.canVolley && dist < 20f && Time.time >= nextVolley) { StartCoroutine(Volley(to)); return true; }
+        return false;
     }
 
     void FollowLeader()
@@ -385,6 +406,7 @@ public class UnitAI : MonoBehaviour
     void OnDied()
     {
         StopAllCoroutines();
+        State = UnitState.Dead;
         busy = true;
         if (agent) agent.enabled = false;
         if (col) col.enabled = false;
