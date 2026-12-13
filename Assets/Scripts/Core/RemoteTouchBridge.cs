@@ -15,10 +15,14 @@ public class RemoteTouchBridge : MonoBehaviour
     public const string DeviceName = "RemoteTouch";
     static Touchscreen screen;
 
-    // id касания -> последняя позиция пальца (касания, которые ещё не закончились)
-    readonly Dictionary<int, Vector2> active = new Dictionary<int, Vector2>();
+    struct Finger { public int id; public Vector2 pos; }
+    // fingerId из Unity Remote -> наше касание (уникальный id + последняя позиция), пока палец на экране
+    readonly Dictionary<int, Finger> active = new Dictionary<int, Finger>();
     readonly List<int> gone = new List<int>();
     readonly HashSet<int> seen = new HashSet<int>();
+    // Каждое новое касание получает новый id, как на настоящем телефоне. Unity Remote всегда даёт fingerId 0,
+    // а повтор одного id путал Touchscreen: "висящая" копия касания держала джойстик, и игрок шёл сам.
+    static int nextId;
 
     /// Есть ли сейчас виртуальный сенсорный экран от Unity Remote.
     public static bool HasDevice => screen != null && screen.added;
@@ -45,31 +49,44 @@ public class RemoteTouchBridge : MonoBehaviour
     void Update()
     {
         int n = Input.touchCount;
-        if (n == 0 && active.Count == 0) return;
+        if (n == 0 && active.Count == 0)
+        {
+            // Пальцев нет, а на устройстве остались "висящие" касания — сбрасываем его целиком,
+            // иначе игра считает, что палец держит джойстик, и игрок идёт сам.
+            if (screen != null && screen.added && HasStuckTouch()) InputSystem.ResetDevice(screen);
+            return;
+        }
         if (screen == null || !screen.added) screen = InputSystem.AddDevice<Touchscreen>(DeviceName);
+
 
         seen.Clear();
         for (int i = 0; i < n; i++)
         {
             Touch t = Input.GetTouch(i);
-            int id = t.fingerId + 1; // 0 в Input System значит "нет касания"
-            seen.Add(id);
+            seen.Add(t.fingerId);
             bool finished = t.phase == UnityEngine.TouchPhase.Ended || t.phase == UnityEngine.TouchPhase.Canceled;
+            bool known = active.TryGetValue(t.fingerId, out var f);
+            if (!known)
+            {
+                // новое касание (или мы пропустили его Began) — открываем его с новым id
+                f = new Finger { id = NewId(), pos = t.position };
+                Queue(f.id, NewTouchPhase.Began, t.position, Vector2.zero);
+            }
             if (finished)
             {
                 // Отпускание всегда шлём как Ended в последней точке пальца: Canceled или позиция (0,0)
                 // ломают клик в uGUI — кнопка нажимается, но onClick не вызывается.
-                Vector2 pos = t.position;
-                if (pos == Vector2.zero && active.TryGetValue(id, out var last)) pos = last;
-                Queue(id, NewTouchPhase.Ended, pos, Vector2.zero);
-                active.Remove(id);
+                Vector2 pos = t.position == Vector2.zero ? f.pos : t.position;
+                Queue(f.id, NewTouchPhase.Ended, pos, Vector2.zero);
+                active.Remove(t.fingerId);
             }
             else
             {
-                Queue(id, t.phase == UnityEngine.TouchPhase.Began ? NewTouchPhase.Began
-                        : t.phase == UnityEngine.TouchPhase.Moved ? NewTouchPhase.Moved : NewTouchPhase.Stationary,
-                      t.position, t.deltaPosition);
-                active[id] = t.position;
+                if (known)
+                    Queue(f.id, t.phase == UnityEngine.TouchPhase.Stationary ? NewTouchPhase.Stationary : NewTouchPhase.Moved,
+                          t.position, t.deltaPosition);
+                f.pos = t.position;
+                active[t.fingerId] = f;
             }
         }
 
@@ -77,11 +94,17 @@ public class RemoteTouchBridge : MonoBehaviour
         // как Ended в последней точке: так засчитывается клик по кнопке меню и джойстик не "залипает".
         gone.Clear();
         foreach (var kv in active) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
-        foreach (int id in gone)
+        foreach (int finger in gone)
         {
-            Queue(id, NewTouchPhase.Ended, active[id], Vector2.zero);
-            active.Remove(id);
+            Queue(active[finger].id, NewTouchPhase.Ended, active[finger].pos, Vector2.zero);
+            active.Remove(finger);
         }
+    }
+
+    static int NewId()
+    {
+        nextId = nextId >= 1000000 ? 1 : nextId + 1; // 0 в Input System значит "нет касания"
+        return nextId;
     }
 
     static void Queue(int id, NewTouchPhase phase, Vector2 pos, Vector2 delta)
@@ -94,6 +117,16 @@ public class RemoteTouchBridge : MonoBehaviour
             delta = delta,
             pressure = 1f
         });
+    }
+
+    static bool HasStuckTouch()
+    {
+        foreach (var t in screen.touches)
+        {
+            var p = t.phase.ReadValue();
+            if (p == NewTouchPhase.Began || p == NewTouchPhase.Moved || p == NewTouchPhase.Stationary) return true;
+        }
+        return false;
     }
 
     void OnDestroy()
