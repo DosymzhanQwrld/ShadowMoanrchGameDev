@@ -3,14 +3,15 @@ using UnityEngine;
 
 /// Настройки Unity Remote 5 ставятся автоматически при открытии проекта (на любом ноутбуке):
 ///  - Device = Any iOS Device, если устройство ещё не выбрано;
-///  - Compression = PNG и Resolution = Normal — по умолчанию Unity шлёт на телефон JPEG в половинном
-///    разрешении (Downsize), из-за этого текст и интерфейс на iPhone выглядят размытыми.
+///  - Compression = JPEG и Resolution = Normal — по умолчанию Unity шлёт картинку в половинном
+///    разрешении (Downsize), и текст на iPhone размыт. PNG чётче, но кодирование PNG каждого кадра
+///    роняет FPS до 5-10, поэтому JPEG.
 /// Эти значения хранятся в UserSettings (не в git), поэтому их и выставляет скрипт.
 /// Меню: ShadowMonarch → Unity Remote → iOS (sharp) / Android (sharp).
 [InitializeOnLoad]
 public static class UnityRemoteSetup
 {
-    const string Done = "SM_UnityRemoteSetup_v1";
+    const string Done = "SM_UnityRemoteSetup_v2";
 
     static UnityRemoteSetup()
     {
@@ -32,8 +33,8 @@ public static class UnityRemoteSetup
     static void Apply(string device)
     {
         EditorSettings.unityRemoteDevice = device;
-        EditorSettings.unityRemoteCompression = "PNG";
+        EditorSettings.unityRemoteCompression = "JPEG";
         EditorSettings.unityRemoteResolution = "Normal";
-        Debug.Log($"[UnityRemoteSetup] Unity Remote: device={device}, compression=PNG, resolution=Normal");
+        Debug.Log($"[UnityRemoteSetup] Unity Remote: device={device}, compression=JPEG, resolution=Normal");
     }
 }
