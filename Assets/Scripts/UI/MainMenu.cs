@@ -80,6 +80,9 @@ public class MainMenu : MonoBehaviour
         UIKit.Label(root, "MONARCH", 104, new Color(0.75f, 0.6f, 1f), L, new Vector2(340f, 260f), new Vector2(660f, 110f), TextAnchor.MiddleCenter, true);
         UIKit.Label(root, "—  A R I S E  —", 30, new Color(0.6f, 0.75f, 1f), L, new Vector2(340f, 180f), new Vector2(660f, 40f));
 
+        var divider = UIKit.Panel(root, "Divider", L, new Vector2(340f, 148f), new Vector2(300f, 4f), UIKit.Gold);
+        UIKit.Round(divider, 6f);
+
         mainPanel = new GameObject("Main", typeof(RectTransform));
         mainPanel.transform.SetParent(root, false);
         StretchRect(mainPanel);
