@@ -123,19 +123,6 @@ public class TouchControls : MonoBehaviour
         return false;
     }
 
-    /// Ищем "настоящий" сенсорный экран (телефон / Unity Remote), а не симулированный мышью.
-    static Touchscreen ActiveTouchscreen()
-    {
-        Touchscreen sim = null;
-        foreach (var d in InputSystem.devices)
-            if (d is Touchscreen t)
-            {
-                if (t.name == "Simulated Touchscreen") sim = t;
-                else return t;
-            }
-        return sim ?? Touchscreen.current;
-    }
-
     void OnDestroy()
     {
         if (simulated) TouchSimulation.Disable();
@@ -164,18 +151,35 @@ public class TouchControls : MonoBehaviour
         if (!want) return;
 
         bool blocked = FX.Paused;
-        var ts = ActiveTouchscreen();
         var seen = new HashSet<int>();
-        if (ts != null && !blocked)
+        // Читаем ВСЕ сенсорные экраны (телефон, RemoteTouch от Unity Remote), а не только первый:
+        // в редакторе их может быть несколько, и первый часто оказывается не тем.
+        bool realExists = HasRealTouchscreen();
+        if (!blocked)
+        foreach (var dev in InputSystem.devices)
         {
+            var ts = dev as Touchscreen;
+            if (ts == null || !ts.enabled) continue;
+            if (realExists && ts.name == "Simulated Touchscreen") continue;
             foreach (var t in ts.touches)
             {
                 var phase = t.phase.ReadValue();
                 if (phase == UnityEngine.InputSystem.TouchPhase.None) continue;
-                int id = t.touchId.ReadValue();
+                int id = ts.deviceId * 100 + t.touchId.ReadValue(); // уникальный id через все устройства
                 Vector2 pos = t.position.ReadValue();
                 bool ended = phase == UnityEngine.InputSystem.TouchPhase.Ended || phase == UnityEngine.InputSystem.TouchPhase.Canceled;
-                if (ended) { Release(id); continue; }
+                if (ended)
+                {
+                    // Быстрый тап при низком FPS (Unity Remote): Began и Ended приходят в одном кадре,
+                    // и Began мы не видим. Засчитываем такой тап как нажатие кнопки на этот кадр.
+                    bool tracked = buttonTouches.ContainsKey(id) || id == stickTouch || id == lookTouch;
+                    double start = t.startTime.ReadValue();
+                    bool handled = endedTouches.TryGetValue(id, out var last) && last == start;
+                    if (!tracked && !handled) TapButton(pos);
+                    endedTouches[id] = start; // каждое касание засчитываем один раз
+                    Release(id);
+                    continue;
+                }
                 seen.Add(id);
 
                 if (phase == UnityEngine.InputSystem.TouchPhase.Began || (!buttonTouches.ContainsKey(id) && id != stickTouch && id != lookTouch))
@@ -231,6 +235,21 @@ public class TouchControls : MonoBehaviour
         {
             lookTouch = id;
             lastLookPos = pos;
+        }
+    }
+
+    readonly Dictionary<int, double> endedTouches = new Dictionary<int, double>();
+
+    /// Нажатие кнопки по точке без удержания (тап короче одного кадра).
+    void TapButton(Vector2 pos)
+    {
+        Vector2 cp = ScreenToCanvas(pos);
+        foreach (var b in buttons)
+        {
+            if (!b.rt.gameObject.activeSelf) continue;
+            Vector2 center = ScreenToCanvas(RectTransformUtility.WorldToScreenPoint(null, b.rt.position));
+            float r = b.radius * 1.15f;
+            if ((cp - center).sqrMagnitude <= r * r) { pressed[(int)b.id] = true; return; }
         }
     }
 
