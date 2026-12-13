@@ -16,7 +16,7 @@ public static class ShadowMonarchBuilder
     static System.Random rnd;
     static Texture2D texTiles, texRock, texLava, texLavaEmit;
 
-    class U { public UnitDef player, ghoul, sentinel, knight, imp, warden, caster, demon, soldier, brute, colossus; }
+    class U { public UnitDef player, ghoul, sentinel, knight, imp, warden, caster, demon, shaman, soldier, brute, colossus; }
 
     // ================= МЕНЮ =================
     [MenuItem("ShadowMonarch/Build Everything", priority = 0)]
@@ -323,6 +323,7 @@ public static class ShadowMonarchBuilder
         u.warden = Unit("ChainWarden", d => { d.displayName = "Цепной надзиратель"; d.maxHealth = 220; d.damage = 24; d.moveSpeed = 2.7f; d.attackRange = 2.3f; d.attackCooldown = 1.9f; d.scale = 1.45f; d.bulk = 1.35f; d.bodyColor = new Color(0.18f, 0.16f, 0.16f); d.armorColor = new Color(0.35f, 0.3f, 0.25f); d.glowColor = new Color(1f, 0.45f, 0.1f); d.weapon = WeaponType.Axe; d.helmet = true; d.pads = true; });
         u.caster = Unit("EmberCaster", d => { d.displayName = "Огненный заклинатель"; d.maxHealth = 70; d.damage = 14; d.moveSpeed = 3f; d.attackRange = 11f; d.attackCooldown = 2.2f; d.style = AttackStyle.Ranged; d.bodyColor = new Color(0.25f, 0.06f, 0.08f); d.armorColor = new Color(0.12f, 0.05f, 0.06f); d.glowColor = new Color(1f, 0.35f, 0.1f); d.weapon = WeaponType.Staff; d.horns = true; d.cape = true; });
         u.demon = Unit("ThroneDemon", d => { d.displayName = "Демон Трона"; d.maxHealth = 1700; d.damage = 38; d.moveSpeed = 3.4f; d.attackRange = 3.2f; d.attackCooldown = 1.5f; d.isBoss = true; d.canSlam = true; d.canCharge = true; d.canSummon = true; d.minion = u.imp; d.scale = 2.4f; d.bulk = 1.25f; d.bodyColor = new Color(0.25f, 0.05f, 0.06f); d.armorColor = new Color(0.12f, 0.1f, 0.12f); d.glowColor = new Color(0.2f, 0.9f, 1f); d.weapon = WeaponType.Greatsword; d.horns = true; d.wings = true; d.pads = true; d.cape = true; });
+        u.shaman = Unit("OrcShaman", d => { d.displayName = "Верховный шаман орков"; d.maxHealth = 1500; d.damage = 30; d.moveSpeed = 3.3f; d.attackRange = 13f; d.attackCooldown = 1.5f; d.aggroRange = 45f; d.style = AttackStyle.Ranged; d.isBoss = true; d.canVolley = true; d.canMeteor = true; d.canBlink = true; d.canSummon = true; d.minion = u.imp; d.scale = 2.2f; d.bulk = 1.3f; d.bodyColor = new Color(0.3f, 0.4f, 0.24f); d.armorColor = new Color(0.2f, 0.09f, 0.24f); d.glowColor = new Color(0.35f, 1f, 0.45f); d.accentColor = new Color(0.8f, 0.16f, 0.1f); d.weapon = WeaponType.Staff; d.orc = true; d.pads = false; });
         u.soldier = Unit("InfernalLegionnaire", d => { d.displayName = "Адский легионер"; d.maxHealth = 95; d.damage = 14; d.moveSpeed = 3.6f; d.attackRange = 1.9f; d.attackCooldown = 1.3f; d.bodyColor = new Color(0.2f, 0.08f, 0.06f); d.armorColor = new Color(0.3f, 0.12f, 0.08f); d.glowColor = new Color(1f, 0.35f, 0.05f); d.weapon = WeaponType.Sword; d.helmet = true; d.pads = true; });
         u.brute = Unit("FlameBrute", d => { d.displayName = "Пламенный громила"; d.maxHealth = 280; d.damage = 30; d.moveSpeed = 2.6f; d.attackRange = 2.4f; d.attackCooldown = 2f; d.scale = 1.6f; d.bulk = 1.5f; d.bodyColor = new Color(0.15f, 0.06f, 0.04f); d.armorColor = new Color(0.35f, 0.15f, 0.08f); d.glowColor = new Color(1f, 0.5f, 0.1f); d.weapon = WeaponType.Axe; d.horns = true; d.pads = true; });
         u.colossus = Unit("InfernalColossus", d => { d.displayName = "Инфернальный Колосс"; d.maxHealth = 3000; d.damage = 50; d.moveSpeed = 3f; d.attackRange = 3.8f; d.attackCooldown = 1.7f; d.isBoss = true; d.canSlam = true; d.canCharge = true; d.canSummon = true; d.minion = u.soldier; d.scale = 3.2f; d.bulk = 1.35f; d.bodyColor = new Color(0.1f, 0.03f, 0.02f); d.armorColor = new Color(0.25f, 0.08f, 0.05f); d.glowColor = new Color(1f, 0.3f, 0.05f); d.weapon = WeaponType.Greatsword; d.horns = true; d.helmet = true; d.pads = true; d.cape = true; d.wings = true; });
@@ -1136,7 +1137,7 @@ public static class ShadowMonarchBuilder
             d.dungeonIndex = 1; d.dungeonName = "Тронный Зал Демонов"; d.nextScene = "Dungeon3"; d.music = "music_d2";
             d.difficulty = 1.15f; d.themeColor = new Color(1f, 0.55f, 0.25f);
             d.path = path; d.pathHalfWidth = hw; d.arenaRadius = AR;
-            d.boss = u.demon; d.bossSpawn = Group("BossSpawn", ac + new Vector3(0f, 0f, 4f));
+            d.boss = u.shaman; d.bossSpawn = Group("BossSpawn", ac + new Vector3(0f, 0f, 4f));
             d.portalPoint = Group("PortalPoint", ac + new Vector3(0f, 0f, 8f));
         });
         Save("Dungeon2");
@@ -1352,7 +1353,7 @@ public static class ShadowMonarchBuilder
         menu.heroDef = u.player;
         menu.heroSpot = Group("HeroSpot", new Vector3(0f, 0f, -1f), null, new Vector3(0f, 180f, 0f));
         menu.orbitCenter = Group("OrbitCenter", new Vector3(0f, 0f, 0f));
-        menu.shadowDefs = new[] { u.sentinel, u.warden, u.soldier, u.ghoul, u.knight, u.demon, u.colossus };
+        menu.shadowDefs = new[] { u.sentinel, u.warden, u.soldier, u.ghoul, u.knight, u.shaman, u.colossus };
         var spots = new List<Transform>();
         Vector3[] pos = { new(-2.6f, 0f, 1.2f), new(2.6f, 0f, 1.2f), new(-4.6f, 0f, 2.2f), new(4.6f, 0f, 2.2f), new(-6.5f, 0f, 4.5f), new(6.5f, 0f, 4.5f), new(0f, 0f, 5f) };
         foreach (var p in pos) spots.Add(Group("ShadowSpot", p, null, new Vector3(0f, 180f, 0f)));
