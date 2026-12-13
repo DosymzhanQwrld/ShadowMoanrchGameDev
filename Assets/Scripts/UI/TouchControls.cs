@@ -87,7 +87,10 @@ public class TouchControls : MonoBehaviour
         get
         {
 #if UNITY_EDITOR
-            return UnityEditor.EditorApplication.isRemoteConnected;
+            // isRemoteConnected бывает false до первого касания — поэтому проверяем и устройство RemoteTouchBridge
+            if (UnityEditor.EditorApplication.isRemoteConnected) return true;
+            foreach (var d in InputSystem.devices) if (d.name.StartsWith("RemoteTouch")) return true;
+            return false;
 #else
             return false;
 #endif
@@ -95,8 +98,10 @@ public class TouchControls : MonoBehaviour
     }
 
     /// Показывать ли кнопки: телефон, Unity Remote, реальный сенсорный экран или режим "ВКЛ".
+    /// Unity Remote включает кнопки даже в режиме "ВЫКЛ": иначе на телефоне нечем управлять.
     static bool Wanted()
     {
+        if (RemoteConnected) return true;
         if (Mode == 2) return false;
         if (Mode == 1 || Application.isMobilePlatform || RemoteConnected) return true;
         return Touchscreen.current != null;
