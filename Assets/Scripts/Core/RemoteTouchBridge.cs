@@ -1,4 +1,5 @@
 #if UNITY_EDITOR && ENABLE_LEGACY_INPUT_MANAGER
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -13,8 +14,11 @@ public class RemoteTouchBridge : MonoBehaviour
 {
     public const string DeviceName = "RemoteTouch";
     static Touchscreen screen;
-    readonly int[] lastIds = new int[10];
-    int lastCount;
+
+    // id касания -> последняя позиция пальца (касания, которые ещё не закончились)
+    readonly Dictionary<int, Vector2> active = new Dictionary<int, Vector2>();
+    readonly List<int> gone = new List<int>();
+    readonly HashSet<int> seen = new HashSet<int>();
 
     /// Есть ли сейчас виртуальный сенсорный экран от Unity Remote.
     public static bool HasDevice => screen != null && screen.added;
@@ -41,31 +45,44 @@ public class RemoteTouchBridge : MonoBehaviour
     void Update()
     {
         int n = Input.touchCount;
-        if (n == 0 && lastCount == 0) return;
+        if (n == 0 && active.Count == 0) return;
         if (screen == null || !screen.added) screen = InputSystem.AddDevice<Touchscreen>(DeviceName);
 
-        int count = 0;
-        for (int i = 0; i < n && i < lastIds.Length; i++)
+        seen.Clear();
+        for (int i = 0; i < n; i++)
         {
             Touch t = Input.GetTouch(i);
             int id = t.fingerId + 1; // 0 в Input System значит "нет касания"
-            Queue(id, Convert(t.phase), t.position, t.deltaPosition);
-            if (t.phase != UnityEngine.TouchPhase.Ended && t.phase != UnityEngine.TouchPhase.Canceled)
-                lastIds[count++] = id;
+            seen.Add(id);
+            bool finished = t.phase == UnityEngine.TouchPhase.Ended || t.phase == UnityEngine.TouchPhase.Canceled;
+            if (finished)
+            {
+                // Отпускание всегда шлём как Ended в последней точке пальца: Canceled или позиция (0,0)
+                // ломают клик в uGUI — кнопка нажимается, но onClick не вызывается.
+                Vector2 pos = t.position;
+                if (pos == Vector2.zero && active.TryGetValue(id, out var last)) pos = last;
+                Queue(id, NewTouchPhase.Ended, pos, Vector2.zero);
+                active.Remove(id);
+            }
+            else
+            {
+                Queue(id, t.phase == UnityEngine.TouchPhase.Began ? NewTouchPhase.Began
+                        : t.phase == UnityEngine.TouchPhase.Moved ? NewTouchPhase.Moved : NewTouchPhase.Stationary,
+                      t.position, t.deltaPosition);
+                active[id] = t.position;
+            }
         }
 
-        // палец пропал без Ended (Remote отключился, потеря фокуса) — закрываем касание, чтобы джойстик не "залип"
-        for (int i = 0; i < lastCount; i++)
+        // Палец пропал без Ended (Unity Remote так делает, особенно при низком FPS) — закрываем касание
+        // как Ended в последней точке: так засчитывается клик по кнопке меню и джойстик не "залипает".
+        gone.Clear();
+        foreach (var kv in active) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
+        foreach (int id in gone)
         {
-            bool still = false;
-            for (int j = 0; j < count; j++) if (lastIds[j] == prevIds[i]) { still = true; break; }
-            if (!still) Queue(prevIds[i], NewTouchPhase.Canceled, Vector2.zero, Vector2.zero);
+            Queue(id, NewTouchPhase.Ended, active[id], Vector2.zero);
+            active.Remove(id);
         }
-        System.Array.Copy(lastIds, prevIds, count);
-        lastCount = count;
     }
-
-    readonly int[] prevIds = new int[10];
 
     static void Queue(int id, NewTouchPhase phase, Vector2 pos, Vector2 delta)
     {
@@ -92,18 +109,6 @@ public class RemoteTouchBridge : MonoBehaviour
             if (d is Touchscreen && d.name.StartsWith(DeviceName)) InputSystem.RemoveDevice(d);
         }
         screen = null;
-    }
-
-    static NewTouchPhase Convert(UnityEngine.TouchPhase phase)
-    {
-        switch (phase)
-        {
-            case UnityEngine.TouchPhase.Began: return NewTouchPhase.Began;
-            case UnityEngine.TouchPhase.Moved: return NewTouchPhase.Moved;
-            case UnityEngine.TouchPhase.Stationary: return NewTouchPhase.Stationary;
-            case UnityEngine.TouchPhase.Ended: return NewTouchPhase.Ended;
-            default: return NewTouchPhase.Canceled;
-        }
     }
 }
 #endif
