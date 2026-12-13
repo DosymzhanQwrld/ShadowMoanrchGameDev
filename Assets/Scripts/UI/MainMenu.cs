@@ -14,11 +14,10 @@ public class MainMenu : MonoBehaviour
     public Transform orbitCenter;
     public float orbitRadius = 13f, orbitHeight = 3.5f, orbitSpeed = 3f;
 
-    static readonly string[] DungeonNames = { "Руины Небесных Врат", "Тронный Зал Демонов", "Адская Цитадель" };
 
     Camera cam;
     Transform root;
-    GameObject mainPanel, levelPanel, settingsPanel;
+    GameObject mainPanel, levelPanel, settingsPanel, canvasGO;
     Image fade;
     bool loading;
 
@@ -66,9 +65,11 @@ public class MainMenu : MonoBehaviour
     }
 
     // ================= UI =================
-    void BuildUI()
+    void BuildUI(bool openSettings = false)
     {
+        if (canvasGO) { StopAllCoroutines(); Destroy(canvasGO); }
         var canvas = UIKit.MakeCanvas("Menu Canvas", 10);
+        canvasGO = canvas.gameObject;
         root = canvas.transform;
         Vector2 L = new(0f, 0.5f), C = new(0.5f, 0.5f);
 
@@ -84,10 +85,10 @@ public class MainMenu : MonoBehaviour
         StretchRect(mainPanel);
         int unlocked = PlayerPrefs.GetInt("SM_Unlocked", 0);
         bool hasSave = PlayerPrefs.HasKey("SM_Unlocked");
-        string[] labels = { "НОВАЯ ИГРА", "ПРОДОЛЖИТЬ", "ПОДЗЕМЕЛЬЯ", "НАСТРОЙКИ", "ВЫХОД" };
+        string[] labels = { Loc.T("menu.new"), Loc.T("menu.continue"), Loc.T("menu.dungeons"), Loc.T("menu.settings"), Loc.T("menu.quit") };
         System.Action[] actions =
         {
-            () => { ShadowArmy.ResetAll(); PlayerPrefs.SetInt("SM_Unlocked", 0); Load("Dungeon1"); },
+            () => { ShadowArmy.ResetAll(); PlayerPrefs.SetInt("SM_Unlocked", 0); PlayerPrefs.DeleteKey("SM_Fireball"); Load("Dungeon1"); },
             () => Load("Dungeon" + (unlocked + 1)),
             () => Show(levelPanel),
             () => Show(settingsPanel),
@@ -98,29 +99,46 @@ public class MainMenu : MonoBehaviour
             var b = UIKit.Button(mainPanel.transform, labels[i], L, new Vector2(340f, 70f - i * 82f), new Vector2(440f, 66f), actions[i], 28);
             if (i == 1) b.interactable = hasSave;
         }
-        UIKit.Label(root, "v1.1", 18, new Color(1f, 1f, 1f, 0.4f), new Vector2(0f, 0f), new Vector2(170f, 30f), new Vector2(320f, 30f));
+        UIKit.Label(root, "v1.2", 18, new Color(1f, 1f, 1f, 0.4f), new Vector2(0f, 0f), new Vector2(170f, 30f), new Vector2(320f, 30f));
 
         // выбор подземелья
-        levelPanel = Window("ВЫБОР ПОДЗЕМЕЛЬЯ", out var lp);
+        levelPanel = Window(Loc.T("menu.select"), out var lp);
         for (int i = 0; i < 3; i++)
         {
             int idx = i;
-            var b = UIKit.Button(lp, $"{i + 1}.  {DungeonNames[i]}" + (i > unlocked ? "   (закрыто)" : ""), C, new Vector2(0f, 120f - i * 90f), new Vector2(620f, 72f), () => Load("Dungeon" + (idx + 1)), 28);
+            var b = UIKit.Button(lp, $"{i + 1}.  {Loc.Dungeon(i)}" + (i > unlocked ? "   " + Loc.T("menu.locked") : ""), C, new Vector2(0f, 120f - i * 90f), new Vector2(680f, 72f), () => Load("Dungeon" + (idx + 1)), 28);
             b.interactable = i <= unlocked;
         }
-        UIKit.Button(lp, "НАЗАД", C, new Vector2(0f, -200f), new Vector2(300f, 60f), () => Show(mainPanel), 26);
+        UIKit.Button(lp, Loc.T("menu.back"), C, new Vector2(0f, -200f), new Vector2(300f, 60f), () => Show(mainPanel), 26);
 
         // настройки
-        settingsPanel = Window("НАСТРОЙКИ", out var sp);
-        UIKit.Label(sp, "Громкость", 28, Color.white, C, new Vector2(-220f, 110f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
-        UIKit.Slider(sp, C, new Vector2(150f, 110f), 360f, PlayerPrefs.GetFloat("SM_Volume", 0.8f), v => { AudioListener.volume = v; PlayerPrefs.SetFloat("SM_Volume", v); });
-        UIKit.Label(sp, "Чувствительность мыши", 28, Color.white, C, new Vector2(-220f, 30f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
-        UIKit.Slider(sp, C, new Vector2(150f, 30f), 360f, Mathf.InverseLerp(0.2f, 3f, PlayerPrefs.GetFloat("SM_Sens", 1f)), v => PlayerPrefs.SetFloat("SM_Sens", Mathf.Lerp(0.2f, 3f, v)));
-        UIKit.Button(sp, "НАЗАД", C, new Vector2(0f, -200f), new Vector2(300f, 60f), () => { PlayerPrefs.Save(); Show(mainPanel); }, 26);
+        settingsPanel = Window(Loc.T("menu.settings"), out var sp);
+        UIKit.Label(sp, Loc.T("set.volume"), 28, Color.white, C, new Vector2(-220f, 150f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
+        UIKit.Slider(sp, C, new Vector2(150f, 150f), 360f, PlayerPrefs.GetFloat("SM_Volume", 0.8f), v => { AudioListener.volume = v; PlayerPrefs.SetFloat("SM_Volume", v); });
+        UIKit.Label(sp, Loc.T("set.sens"), 28, Color.white, C, new Vector2(-220f, 85f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
+        UIKit.Slider(sp, C, new Vector2(150f, 85f), 360f, Mathf.InverseLerp(0.2f, 3f, PlayerPrefs.GetFloat("SM_Sens", 1f)), v => PlayerPrefs.SetFloat("SM_Sens", Mathf.Lerp(0.2f, 3f, v)));
+        UIKit.Label(sp, Loc.T("set.lang"), 28, Color.white, C, new Vector2(0f, 25f), new Vector2(600f, 40f));
+        for (int i = 0; i < Loc.LangNames.Length; i++)
+        {
+            var lang = (Lang)i;
+            var lb = UIKit.Button(sp, Loc.LangNames[i], C, new Vector2(-260f + i * 260f, -30f), new Vector2(240f, 58f), () =>
+            {
+                if (Loc.Current == lang) return;
+                Loc.Current = lang;
+                BuildUI(true);
+            }, 26);
+            if (Loc.Current == lang) lb.GetComponent<Image>().color = new Color(0.35f, 0.2f, 0.75f, 0.95f);
+        }
+        BuildExtraSettings(sp, C);
+        UIKit.Button(sp, Loc.T("menu.back"), C, new Vector2(0f, -235f), new Vector2(300f, 60f), () => { PlayerPrefs.Save(); Show(mainPanel); }, 26);
 
         fade = UIKit.FullScreen(root, "Fade", Color.black);
-        StartCoroutine(FadeIn());
+        if (openSettings) { fade.color = Color.clear; Show(settingsPanel); }
+        else StartCoroutine(FadeIn());
     }
+
+    /// Дополнительные переключатели (сенсорное управление, FPS) — y от -100 до -170.
+    void BuildExtraSettings(Transform sp, Vector2 C) { }
 
     static void StretchRect(GameObject go)
     {
