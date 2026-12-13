@@ -22,10 +22,20 @@ public class RemoteTouchBridge : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
     {
+        // Input System переживает перезагрузку скриптов вместе со всеми устройствами, а наша static-ссылка — нет.
+        // Без этой чистки каждый запуск добавлял RemoteTouch1, RemoteTouch2... и игра читала мёртвое устройство.
+        RemoveStaleDevices();
         var go = new GameObject("RemoteTouchBridge");
         go.hideFlags = HideFlags.HideAndDontSave;
         DontDestroyOnLoad(go);
         go.AddComponent<RemoteTouchBridge>();
+
+        // Пока играешь на телефоне, окно Unity часто не в фокусе. По умолчанию Input System тогда
+        // выбрасывает касания (Pointer respects Game View focus) — разрешаем вводу всегда идти в игру.
+        // В проекте нет ассета InputSettings, так что это меняет только настройки в памяти редактора.
+        InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        Application.runInBackground = true;
     }
 
     void Update()
@@ -71,7 +81,16 @@ public class RemoteTouchBridge : MonoBehaviour
 
     void OnDestroy()
     {
-        if (screen != null && screen.added) InputSystem.RemoveDevice(screen);
+        RemoveStaleDevices();
+    }
+
+    static void RemoveStaleDevices()
+    {
+        for (int i = InputSystem.devices.Count - 1; i >= 0; i--)
+        {
+            var d = InputSystem.devices[i];
+            if (d is Touchscreen && d.name.StartsWith(DeviceName)) InputSystem.RemoveDevice(d);
+        }
         screen = null;
     }
 
