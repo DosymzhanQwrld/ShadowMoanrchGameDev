@@ -116,14 +116,6 @@ public class MainMenu : MonoBehaviour
         UIKit.Slider(sp, C, new Vector2(150f, 110f), 360f, PlayerPrefs.GetFloat("SM_Volume", 0.8f), v => { AudioListener.volume = v; PlayerPrefs.SetFloat("SM_Volume", v); });
         UIKit.Label(sp, "Чувствительность мыши", 28, Color.white, C, new Vector2(-220f, 30f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
         UIKit.Slider(sp, C, new Vector2(150f, 30f), 360f, Mathf.InverseLerp(0.2f, 3f, PlayerPrefs.GetFloat("SM_Sens", 1f)), v => PlayerPrefs.SetFloat("SM_Sens", Mathf.Lerp(0.2f, 3f, v)));
-        Text fsText = null;
-        var fsBtn = UIKit.Button(sp, "", C, new Vector2(0f, -60f), new Vector2(460f, 64f), () =>
-        {
-            Screen.fullScreen = !Screen.fullScreen;
-            fsText.text = !Screen.fullScreen ? "Полный экран: ВКЛ" : "Полный экран: ВЫКЛ";
-        }, 26);
-        fsText = fsBtn.GetComponentInChildren<Text>();
-        fsText.text = Screen.fullScreen ? "Полный экран: ВКЛ" : "Полный экран: ВЫКЛ";
         UIKit.Button(sp, "НАЗАД", C, new Vector2(0f, -200f), new Vector2(300f, 60f), () => { PlayerPrefs.Save(); Show(mainPanel); }, 26);
 
         fade = UIKit.FullScreen(root, "Fade", Color.black);
