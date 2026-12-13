@@ -264,6 +264,7 @@ public class UnitAI : MonoBehaviour
         Rig.lunge = 0f;
         Rig.PlayAttack(0, 0.8f);
         SoundBank.Play("cast", 0.5f);
+        EnemyFX.ChargeOrb(Rig.HandR, Rig.GlowColor, scale, 0.38f);
         yield return new WaitForSeconds(0.38f);
         if (!Health.IsDead && target)
         {

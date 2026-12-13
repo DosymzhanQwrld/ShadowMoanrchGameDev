@@ -20,6 +20,13 @@ public static class EnemyFX
         Sprite("WindUpCore", hand, Vector3.zero, new Vector2(0.35f, 0.35f) * scale, c, life, 0.2f);
     }
 
+    /// Огненный шар «набирается» в руке мага перед выстрелом.
+    public static void ChargeOrb(Transform hand, Color c, float scale, float time)
+    {
+        Sprite("ChargeGlow", hand, Vector3.zero, Vector2.one * 1.1f * scale, c, time, 0.1f).GrowTime = time;
+        Sprite("ChargeCore", hand, Vector3.zero, Vector2.one * 0.45f * scale, Color.Lerp(c, Color.white, 0.6f), time, 0.1f).GrowTime = time;
+    }
+
     /// Светящийся квадрат, который всегда повёрнут к камере и исчезает через life секунд.
     static EnemySprite Sprite(string name, Transform follow, Vector3 offset, Vector2 size, Color c, float life, float growFrom = 1.8f)
     {
@@ -37,6 +44,7 @@ public class EnemySprite : MonoBehaviour
     Vector3 offset;
     Vector2 size;
     float life, growFrom, t;
+    public float GrowTime { get; set; } = 0.18f;
 
     public void Init(Transform follow, Vector3 offset, Vector2 size, float life, float growFrom)
     {
@@ -47,7 +55,7 @@ public class EnemySprite : MonoBehaviour
     {
         t += Time.deltaTime;
         if (t >= life || !follow) { Destroy(gameObject); return; }
-        float k = Mathf.Lerp(growFrom, 1f, Mathf.Clamp01(t / 0.18f));
+        float k = Mathf.Lerp(growFrom, 1f, Mathf.Clamp01(t / GrowTime));
         transform.position = follow.position + offset;
         var cam = Camera.main;
         // FX.Quad лежит в плоскости XZ, поэтому поворачиваем его на -90° по X лицом к камере
